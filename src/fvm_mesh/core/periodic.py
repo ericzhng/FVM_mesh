@@ -13,12 +13,11 @@ neighbour position (e.g. least-squares gradients).
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Optional, Sequence, Tuple, Union
+from typing import Sequence, Tuple, Union
 
 import numpy as np
 from scipy.spatial import cKDTree
 
-from .csr import Csr
 from .mesh import Mesh, Patch
 
 

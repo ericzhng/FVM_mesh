@@ -9,9 +9,11 @@ from .comm import (
 from .csr import Csr
 from .device import Backend, DeviceMesh, bind_device, get_backend
 from .decompose import decompose
+from .h5io import list_steps, read_fields, write_fields
 from .mesh import CommPlan, Mesh, PartitionInfo, Patch
 from .periodic import PeriodicPair, make_periodic
 from .partition import cell_adjacency, partition_mesh, partition_summary
+from .vtk import ParallelVtkWriter, PvdWriter, write_pvtu, write_vtu
 from .serialization import load_mesh, save_mesh
 from .structured import structured_box
 
@@ -24,6 +26,13 @@ def read_gmsh(path, **kwargs):
 
 
 __all__ = [
+    "write_vtu",
+    "write_pvtu",
+    "write_fields",
+    "read_fields",
+    "list_steps",
+    "PvdWriter",
+    "ParallelVtkWriter",
     "Backend",
     "CheckReport",
     "CommPlan",

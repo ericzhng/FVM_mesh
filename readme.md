@@ -37,6 +37,23 @@ for m in locals_:
     save_mesh(m, f"case.rank{m.partition.rank}.npz")
 ```
 
+### Output: ParaView and restart files
+
+```python
+from fvm_mesh import ParallelVtkWriter, write_fields, read_fields
+
+out = ParallelVtkWriter(mesh, comm, "results", "case")   # every rank calls write(); open results/case.pvd
+out.write(t, {"p": p, "U": U})                           # owned cells only; adds `rank` and `global_cell_id`
+
+write_fields("ck.h5", mesh, comm, {"p": p, "U": U}, step=k, time=t)   # needs h5py
+fields, t = read_fields("ck.h5", mesh)                   # any decomposition: restart on a different rank count
+```
+
+VTK files are written by pure Python (no VTK needed): one `.vtu` per rank and step, a `.pvtu` master, a `.pvd`
+time series (all six cell types are checked against VTK's cell validator). HDF5 checkpoints are indexed by
+global cell id; writes are serialised in rank order (stock `h5py`), so they suit checkpoints rather than
+per-step output.
+
 ### Periodic boundaries
 
 ```python
@@ -149,8 +166,8 @@ communicators with overlapped halo exchange, per-rank mesh files, tests (includi
 CuPy backend (device views, SpMV operators, GPU halo pack/unpack, GPU-per-rank binding).
 C++ header-only reader with validation, fuzzing and an MPI halo example.
 Periodic (translation) boundaries.
-Next: parallel output (HDF5/VTK),
-parallel partitioning for meshes that do not fit on one node.
+Parallel output (VTK pieces + PVD, HDF5 checkpoints with decomposition-independent restart).
+Next: parallel partitioning for meshes that do not fit on one node.
 
 The older cell-based `fvm_mesh.polymesh` / `fvm_mesh.meshgen` modules remain for compatibility
 (`PolyMesh.to_mesh()` converts); `meshgen` is still the Gmsh geometry helper.

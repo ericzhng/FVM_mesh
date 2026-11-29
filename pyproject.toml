@@ -26,10 +26,11 @@ classifiers = [
 gmsh = ["gmsh>=4.11"]
 metis = ["pymetis"]
 viz = ["matplotlib", "pyvista"]
+io = ["h5py"]  # checkpoint/restart fields (HDF5); VTK output needs nothing
 mpi = ["mpi4py"]
 # GPU: install the CuPy wheel matching your CUDA, e.g. pip install cupy-cuda12x
 legacy = ["gmsh>=4.11", "matplotlib"]
-test = ["pytest", "gmsh>=4.11", "matplotlib"]
+test = ["pytest", "gmsh>=4.11", "matplotlib", "h5py", "vtk"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
