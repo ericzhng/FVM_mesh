@@ -12,3 +12,5 @@ trunk/**
 *.png
 results/**
 docs/build/
+.coverage
+htmlcov/
