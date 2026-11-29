@@ -37,6 +37,28 @@ for m in locals_:
     save_mesh(m, f"case.rank{m.partition.rank}.npz")
 ```
 
+### Meshes too large for one node
+
+`decompose` needs the whole mesh in one process. `distribute_chunks` does not: every rank starts from *its own
+slice of the cells* and ends with its local mesh (owned cells + halo), so no rank ever holds the global mesh.
+
+```python
+from fvm_mesh import MpiComm, structured_box_chunk, distribute_chunks, CellChunk
+
+comm = MpiComm()
+chunk = structured_box_chunk((400, 400, 400), comm)       # this rank's slab, generated analytically
+# or build a CellChunk from your own reader: global cell/node ids, connectivity, coordinates, tagged faces
+mesh = distribute_chunks(chunk, comm, n_halo_layers=2)    # collective; one part per rank
+```
+
+Partitioning is a distributed Morton-curve bisection (a few dozen small allreduces; balanced up to key ties,
+not cut-minimising like METIS). Faces between ranks are matched by hashing their node set to a rendezvous
+rank, so the cost scales with the partition *surface*; that step also fixes ownership and one canonical node
+order, so both sides get bit-identical face data. The result follows the same conventions as `decompose` and is
+verified against it. For 1e6 hexahedra: 3.5 GB peak / 14 s building the global mesh in one process, versus
+1.1 GB per rank on 4 ranks (0.6 GB on 8) and 9.5 s (6.8 s); `benchmarks/bench_distributed.py` reproduces this.
+Limits: no periodic meshes, no `halo_type="node"`, input chunks must carry global ids.
+
 ### Output: ParaView and restart files
 
 ```python
@@ -167,7 +189,8 @@ CuPy backend (device views, SpMV operators, GPU halo pack/unpack, GPU-per-rank b
 C++ header-only reader with validation, fuzzing and an MPI halo example.
 Periodic (translation) boundaries.
 Parallel output (VTK pieces + PVD, HDF5 checkpoints with decomposition-independent restart).
-Next: parallel partitioning for meshes that do not fit on one node.
+Distributed partitioning/decomposition for meshes that do not fit on one node.
+Next: graph-based (cut-minimising) distributed partitioning, node-adjacency and periodic support there.
 
 The older cell-based `fvm_mesh.polymesh` / `fvm_mesh.meshgen` modules remain for compatibility
 (`PolyMesh.to_mesh()` converts); `meshgen` is still the Gmsh geometry helper.

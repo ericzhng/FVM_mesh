@@ -13,6 +13,23 @@ from .mesh import Mesh
 _NAMES = ["xmin", "xmax", "ymin", "ymax", "zmin", "zmax"]
 
 
+def box_tagger(origin, lengths):
+    """Boundary tagger for an axis-aligned box: face centres -> tags 1..2*dim (-1 inside)."""
+    lo = np.asarray(origin, dtype=float)
+    hi = lo + np.asarray(lengths, dtype=float)
+    dim = lo.size
+    tol = 1e-9 * float(np.max(hi - lo))
+
+    def tagger(fc: np.ndarray) -> np.ndarray:
+        tag = np.full(fc.shape[0], -1, dtype=np.int64)
+        for d in range(dim - 1, -1, -1):  # earlier directions win at corners
+            tag[np.abs(fc[:, d] - hi[d]) < tol] = 2 * d + 2
+            tag[np.abs(fc[:, d] - lo[d]) < tol] = 2 * d + 1
+        return tag
+
+    return tagger
+
+
 def structured_box(
     shape: Sequence[int],
     lengths: Sequence[float] | None = None,
@@ -56,15 +73,7 @@ def structured_box(
     conn = np.stack([a.ravel() for a in c], axis=1)
     cells = Csr.from_counts(np.full(conn.shape[0], conn.shape[1]), conn.ravel())
 
-    lo, hi = origin, origin + lengths
-    tol = 1e-9 * float(lengths.max())
-
-    def tagger(fc: np.ndarray) -> np.ndarray:
-        tag = np.full(fc.shape[0], -1, dtype=np.int64)
-        for d in range(dim - 1, -1, -1):  # earlier directions win at corners
-            tag[np.abs(fc[:, d] - hi[d]) < tol] = 2 * d + 2
-            tag[np.abs(fc[:, d] - lo[d]) < tol] = 2 * d + 1
-        return tag
+    tagger = box_tagger(origin, lengths)
 
     mesh = build_mesh(
         nodes,

@@ -9,6 +9,9 @@ from .comm import (
 from .csr import Csr
 from .device import Backend, DeviceMesh, bind_device, get_backend
 from .decompose import decompose
+from .distributed import (
+    CellChunk, chunk_from_mesh, distribute_chunks, distributed_sfc_partition, structured_box_chunk,
+)  # fmt: skip
 from .h5io import list_steps, read_fields, write_fields
 from .mesh import CommPlan, Mesh, PartitionInfo, Patch
 from .periodic import PeriodicPair, make_periodic
@@ -26,6 +29,11 @@ def read_gmsh(path, **kwargs):
 
 
 __all__ = [
+    "structured_box_chunk",
+    "distributed_sfc_partition",
+    "distribute_chunks",
+    "chunk_from_mesh",
+    "CellChunk",
     "write_vtu",
     "write_pvtu",
     "write_fields",

@@ -114,9 +114,8 @@ def rcb(centers: np.ndarray, n_parts: int, w: Optional[np.ndarray]) -> np.ndarra
     return parts
 
 
-def morton(centers: np.ndarray, n_parts: int, w: Optional[np.ndarray]) -> np.ndarray:
-    n = centers.shape[0]
-    lo, hi = centers.min(axis=0), centers.max(axis=0)
+def morton_codes(centers: np.ndarray, lo: np.ndarray, hi: np.ndarray) -> np.ndarray:
+    """60-bit Morton (Z-order) code of every point, quantised to 20 bits per axis in ``[lo, hi]``."""
     q = ((centers - lo) / np.maximum(hi - lo, 1e-300) * (2**20 - 1)).astype(np.uint64)
 
     def spread(x):  # insert two zero bits between bits (21-bit input)
@@ -127,7 +126,12 @@ def morton(centers: np.ndarray, n_parts: int, w: Optional[np.ndarray]) -> np.nda
         x = (x | (x << np.uint64(2))) & np.uint64(0x1249249249249249)
         return x
 
-    code = spread(q[:, 0]) | (spread(q[:, 1]) << np.uint64(1)) | (spread(q[:, 2]) << np.uint64(2))
+    return spread(q[:, 0]) | (spread(q[:, 1]) << np.uint64(1)) | (spread(q[:, 2]) << np.uint64(2))
+
+
+def morton(centers: np.ndarray, n_parts: int, w: Optional[np.ndarray]) -> np.ndarray:
+    n = centers.shape[0]
+    code = morton_codes(centers, centers.min(axis=0), centers.max(axis=0))
     order = np.argsort(code, kind="stable")
     cum = np.cumsum(np.ones(n) if w is None else w[order])
     part_sorted = np.minimum((cum - 1e-12) / cum[-1] * n_parts, n_parts - 1).astype(np.int64)

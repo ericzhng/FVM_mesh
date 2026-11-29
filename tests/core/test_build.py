@@ -98,7 +98,6 @@ def test_hex_pyramid_mixed_3d():
 @pytest.mark.skipif(__import__("sys").platform != "win32", reason="Windows-only gmsh PATH bug")
 def test_read_gmsh_does_not_corrupt_process_path(tmp_path):
     import subprocess
-    import sys
 
     from fvm_mesh.core import read_gmsh
     from fvm_mesh.core._winenv import _get_win32_path

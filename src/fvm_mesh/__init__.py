@@ -8,6 +8,11 @@ cell-based API) are imported lazily because they need ``gmsh``/``matplotlib``.
 import importlib
 
 from .core import (
+    CellChunk,
+    chunk_from_mesh,
+    distribute_chunks,
+    distributed_sfc_partition,
+    structured_box_chunk,
     Backend,
     CheckReport,
     CommPlan,
@@ -52,6 +57,11 @@ from .core import (
 __version__ = "4.0.0.dev0"
 
 __all__ = [
+    "structured_box_chunk",
+    "distributed_sfc_partition",
+    "distribute_chunks",
+    "chunk_from_mesh",
+    "CellChunk",
     "write_vtu",
     "write_pvtu",
     "write_fields",

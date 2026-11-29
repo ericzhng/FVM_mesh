@@ -16,6 +16,7 @@ import ``mpi4py`` directly:
 from __future__ import annotations
 
 import operator
+import pickle
 import queue
 import threading
 from typing import Any, Callable, List, Optional, Protocol, Sequence
@@ -24,7 +25,7 @@ import numpy as np
 
 from .mesh import Mesh
 
-_OPS = {"sum": operator.add, "max": max, "min": min}
+_OPS = {"sum": operator.add, "max": np.maximum, "min": np.minimum}  # element-wise on arrays
 
 
 class Request(Protocol):
@@ -43,6 +44,8 @@ class Communicator(Protocol):
     def bcast(self, obj: Any, root: int = 0) -> Any: ...
     def scatter(self, objs: Optional[Sequence[Any]], root: int = 0) -> Any: ...
     def gather(self, obj: Any, root: int = 0) -> Optional[List[Any]]: ...
+    def allgather(self, obj: Any) -> List[Any]: ...
+    def alltoall(self, objs: Sequence[Any]) -> List[Any]: ...
 
 
 class _Done:
@@ -80,6 +83,12 @@ class SerialComm:
     def gather(self, obj, root=0):
         return [obj]
 
+    def allgather(self, obj):
+        return [obj]
+
+    def alltoall(self, objs):
+        return [objs[0]]
+
 
 # ------------------------------------------------------------------------ MPI
 class MpiComm:
@@ -101,6 +110,10 @@ class MpiComm:
 
     def allreduce(self, value, op="sum"):
         mop = {"sum": self._mpi.SUM, "max": self._mpi.MAX, "min": self._mpi.MIN}[op]
+        if isinstance(value, np.ndarray):  # buffer reduction: element-wise, no pickling
+            out = np.empty_like(value)
+            self._c.Allreduce(np.ascontiguousarray(value), out, op=mop)
+            return out
         return self._c.allreduce(value, op=mop)
 
     def barrier(self) -> None:
@@ -122,6 +135,12 @@ class MpiComm:
 
     def gather(self, obj, root=0):
         return self._c.gather(obj, root=root)
+
+    def allgather(self, obj):
+        return self._c.allgather(obj)
+
+    def alltoall(self, objs):
+        return self._c.alltoall(list(objs))
 
 
 # -------------------------------------------------------------------- threads
@@ -200,6 +219,16 @@ class ThreadComm:
     def gather(self, obj, root=0):
         out = self._exchange(obj)
         return out if self.rank == root else None
+
+    def allgather(self, obj):
+        return [pickle.loads(pickle.dumps(o)) for o in self._exchange(obj)]
+
+    def alltoall(self, objs):
+        if len(objs) != self.size:
+            raise ValueError("alltoall needs one object per rank")
+        table = self._exchange(list(objs))
+        # round-trip through pickle: same isolation (and same picklability demands) as real MPI
+        return [pickle.loads(pickle.dumps(table[src][self.rank])) for src in range(self.size)]
 
 
 def run_ranks(n: int, fn: Callable[[ThreadComm], Any], timeout: float = 60.0) -> list:

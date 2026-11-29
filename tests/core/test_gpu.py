@@ -14,8 +14,8 @@ except Exception:  # pragma: no cover
 pytestmark = pytest.mark.skipif(_ngpu == 0, reason="no CUDA device")
 
 from fvm_mesh.core import decompose, ops, partition_mesh, structured_box
-from fvm_mesh.core.comm import HaloExchanger, distribute_mesh, global_sum_owned, run_ranks
-from fvm_mesh.core.device import Backend, backend_of, bind_device, get_backend
+from fvm_mesh.core.comm import HaloExchanger, distribute_mesh, run_ranks
+from fvm_mesh.core.device import backend_of, bind_device, get_backend
 
 from .test_parallel import green_gauss, phi
 
@@ -91,7 +91,7 @@ def test_gpu_halo_exchange_threads(layers):
         f[m.n_owned_cells :] = cp.nan
         halo = HaloExchanger(m, c)
         halo.begin(f)
-        inner = float(f[: m.partition.n_inner_cells].sum())  # overlap region
+        f[: m.partition.n_inner_cells].sum()  # work on inner cells while messages are in flight
         halo.end(f)
         assert isinstance(f, cp.ndarray)
         assert np.allclose(cp.asnumpy(f), phi(m.cell_centers))

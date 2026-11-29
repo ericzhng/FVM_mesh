@@ -25,7 +25,6 @@ def face_geometry(nodes: np.ndarray, face_nodes: Csr) -> tuple[np.ndarray, np.nd
     ``(dy, -dx, 0)``; all others use triangle decomposition about the mean node.
     """
     off, idx = face_nodes.offsets, face_nodes.indices
-    nf = len(face_nodes)
     counts = face_nodes.counts
     start = off[:-1]
     fid = face_nodes.row_ids

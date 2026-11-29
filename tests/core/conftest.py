@@ -1,4 +1,3 @@
-import numpy as np
 import pytest
 
 from fvm_mesh.core import structured_box

@@ -40,6 +40,71 @@ def _match_tags(face_keys, tag_keys, tags) -> np.ndarray:
     return np.where(has[inv[:nb]], lut[inv[:nb]], -1)
 
 
+def face_records(cell_nodes: Csr, cell_types: np.ndarray):
+    """All (cell, face) incidences of a set of cells.
+
+    Returns ``(rc, rn)``: ``rc[r]`` is the row index of the cell owning record ``r`` and
+    ``rn[r]`` its face node ids (``-1``-padded, in the cell's own local face order).  Node ids
+    are whatever ``cell_nodes`` contains (local or global).
+    """
+    types = np.asarray(cell_types)
+    rc_parts, rn_parts = [], []
+    for t in np.unique(types):
+        et = get_element_type(t)
+        cells = np.nonzero(types == t)[0]
+        if np.any(cell_nodes.counts[cells] != et.n_nodes):
+            raise ValueError(f"cells of type {et.name} must have {et.n_nodes} nodes")
+        conn = cell_nodes.indices[cell_nodes.offsets[cells][:, None] + np.arange(et.n_nodes)]
+        for tmpl in et.faces:
+            rc_parts.append(cells)
+            rn_parts.append(conn[:, list(tmpl)])
+    width = max(p.shape[1] for p in rn_parts)
+    rc = np.concatenate(rc_parts).astype(np.int64)
+    rn = np.concatenate(
+        [np.pad(p, ((0, 0), (0, width - p.shape[1])), constant_values=-1) for p in rn_parts]
+    ).astype(np.int64)
+    return rc, rn
+
+
+def pair_records(rc: np.ndarray, rn: np.ndarray) -> dict:
+    """Group face records that share the same node set (at most two per face).
+
+    ``rc`` may be any integer cell label (row index or global id); the smaller label becomes the
+    owner.  Returns arrays over faces: ``keys`` (sorted padded node ids per record), ``first``/
+    ``second`` (record indices, ``second == first`` for single records), ``two`` (paired?),
+    ``owner``/``neigh`` (cell labels, ``neigh = -1`` if single) and ``rec`` (the owner's record).
+
+    Raises:
+        ValueError: if a face is shared by more than two records.
+    """
+    n_rec = rc.size
+    keys = _sorted_keys(rn)
+    order = np.lexsort(keys.T[::-1])
+    sk = keys[order]
+    new = np.ones(n_rec, dtype=bool)
+    new[1:] = np.any(sk[1:] != sk[:-1], axis=1)
+    gstart = np.nonzero(new)[0]
+    gsize = np.diff(np.append(gstart, n_rec))
+    if np.any(gsize > 2):
+        raise ValueError("non-manifold mesh: a face is shared by more than two cells")
+    first = order[gstart]
+    two = gsize == 2
+    second = first.copy()
+    second[two] = order[gstart[two] + 1]
+    c1 = rc[first]
+    c2 = np.where(two, rc[second], -1)
+    swap = two & (c2 < c1)
+    return {
+        "keys": keys,
+        "first": first,
+        "second": second,
+        "two": two,
+        "owner": np.where(swap, c2, c1),
+        "neigh": np.where(two, np.where(swap, c1, c2), -1),
+        "rec": np.where(swap, second, first),
+    }
+
+
 def build_mesh(
     nodes: np.ndarray,
     cell_nodes: Csr,
@@ -81,44 +146,9 @@ def build_mesh(
     if dim == 2 and nodes.size and np.ptp(nodes[:, 2]) > 1e-9 * max(np.ptp(nodes[:, :2]), 1e-300):
         log.warning("2-D mesh is not planar in z; geometry assumes the xy-plane")
 
-    # ---- 1. all (cell, face) incidences -----------------------------------
-    rc_parts, rn_parts = [], []
-    for t in np.unique(types):
-        et = get_element_type(t)
-        cells = np.nonzero(types == t)[0]
-        if np.any(cell_nodes.counts[cells] != et.n_nodes):
-            raise ValueError(f"cells of type {et.name} must have {et.n_nodes} nodes")
-        conn = cell_nodes.indices[cell_nodes.offsets[cells][:, None] + np.arange(et.n_nodes)]
-        for tmpl in et.faces:
-            rc_parts.append(cells)
-            rn_parts.append(conn[:, list(tmpl)])
-    width = max(p.shape[1] for p in rn_parts)
-    rc = np.concatenate(rc_parts).astype(np.int64)
-    rn = np.concatenate(
-        [np.pad(p, ((0, 0), (0, width - p.shape[1])), constant_values=-1) for p in rn_parts]
-    ).astype(np.int64)
-    n_rec = rc.size
-
-    # ---- 2. pair incidences into faces ------------------------------------
-    keys = _sorted_keys(rn)
-    order = np.lexsort(keys.T[::-1])
-    sk = keys[order]
-    new = np.ones(n_rec, dtype=bool)
-    new[1:] = np.any(sk[1:] != sk[:-1], axis=1)
-    gstart = np.nonzero(new)[0]
-    gsize = np.diff(np.append(gstart, n_rec))
-    if np.any(gsize > 2):
-        raise ValueError("non-manifold mesh: a face is shared by more than two cells")
-    first = order[gstart]
-    two = gsize == 2
-    second = first.copy()
-    second[two] = order[gstart[two] + 1]
-    c1 = rc[first]
-    c2 = np.where(two, rc[second], -1)
-    swap = two & (c2 < c1)
-    owner = np.where(swap, c2, c1)
-    neigh = np.where(two, np.where(swap, c1, c2), -1)
-    rec = np.where(swap, second, first)
+    rc, rn = face_records(cell_nodes, types)
+    pr = pair_records(rc, rn)
+    keys, rec, owner, neigh = pr["keys"], pr["rec"], pr["owner"], pr["neigh"]
     rows = rn[rec]
     fn = Csr.from_counts((rows >= 0).sum(1), rows[rows >= 0])
 

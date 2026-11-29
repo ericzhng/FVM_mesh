@@ -12,7 +12,6 @@ from .conftest import gmsh_box_mesh
 def green_gauss(mesh, phi_cells, phi_fun):
     """Green-Gauss gradient with linear face interpolation, exact boundary values."""
     ni = mesh.n_internal_faces
-    flux = np.empty(mesh.n_faces)
     phi_f = np.empty(mesh.n_faces)
     o, n, w = mesh.owner, mesh.neighbour, mesh.face_weights[:ni]
     phi_f[:ni] = w * phi_cells[o[:ni]] + (1 - w) * phi_cells[n]
