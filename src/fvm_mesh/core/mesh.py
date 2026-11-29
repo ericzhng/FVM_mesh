@@ -104,6 +104,8 @@ class Mesh:
         boundary-face-centre), ``face_weights`` (owner weight, 1 on boundary),
         ``face_delta_coeffs``, ``face_nonorth_delta_coeffs``,
         ``face_non_orthogonality`` (deg), ``face_skewness``.
+        ``face_shift (n_internal,3)`` is ``None`` unless the mesh has periodic faces: add it to
+        the neighbour centre to get its image next to the owner (see :mod:`.periodic`).
     """
 
     def __init__(
@@ -123,6 +125,8 @@ class Mesh:
         cell_volumes: Optional[np.ndarray] = None,
         cell_zones: Optional[Dict[str, np.ndarray]] = None,
         partition: Optional[PartitionInfo] = None,
+        face_shift: Optional[np.ndarray] = None,
+        periodic: Optional[list] = None,
     ) -> None:
         self.dim = int(dim)
         self.nodes = np.ascontiguousarray(nodes, dtype=np.float64)
@@ -135,6 +139,10 @@ class Mesh:
         self.patches = list(patches)
         self.cell_zones = dict(cell_zones or {})
         self.partition = partition
+        self.face_shift = (
+            None if face_shift is None else np.ascontiguousarray(face_shift, dtype=np.float64)
+        )
+        self.periodic = list(periodic or [])  # PeriodicPair records (see core.periodic)
 
         self.n_nodes = self.nodes.shape[0]
         self.n_cells = len(cell_nodes)
@@ -175,6 +183,7 @@ class Mesh:
             self.face_centers,
             self.face_sf,
             self.cell_centers,
+            self.face_shift,
         )
         self.face_d = r["d"]
         self.face_weights = r["weights"]
@@ -184,6 +193,13 @@ class Mesh:
         self.face_skewness = r["skewness"]
 
     # ------------------------------------------------------------ properties
+    @property
+    def periodic_faces(self) -> np.ndarray:
+        """Indices of internal faces that wrap around a periodic boundary."""
+        if self.face_shift is None:
+            return np.empty(0, dtype=np.int32)
+        return np.nonzero(np.any(self.face_shift != 0.0, axis=1))[0].astype(np.int32)
+
     @property
     def n_owned_cells(self) -> int:
         return self.partition.n_owned_cells if self.partition else self.n_cells

@@ -35,6 +35,14 @@ def _generate(gmsh, path, kind, size):
             gmsh.model.occ.extrude([(2, r)], 0, 0, 1, numElements=[3], recombine=True)
             gmsh.model.occ.synchronize()
             gmsh.model.addPhysicalGroup(3, [1], name="fluid")
+        elif kind == "periodic2d":  # triangles, left/right node-matched for periodicity
+            r = gmsh.model.occ.addRectangle(0, 0, 0, 2, 1)
+            gmsh.model.occ.synchronize()
+            gmsh.model.addPhysicalGroup(2, [r], name="fluid")
+            # occ rectangle curves: 1 bottom, 2 right, 3 top, 4 left
+            for tag, name in ((1, "bottom"), (2, "right"), (3, "top"), (4, "left")):
+                gmsh.model.addPhysicalGroup(1, [tag], name=name)
+            gmsh.model.mesh.setPeriodic(1, [2], [4], [1, 0, 0, 2, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
         else:  # mixed 2-D
             r = gmsh.model.occ.addRectangle(0, 0, 0, 2, 1)
             c = gmsh.model.occ.addDisk(1.0, 0.5, 0, 0.2, 0.2)
@@ -46,7 +54,7 @@ def _generate(gmsh, path, kind, size):
             gmsh.option.setNumber("Mesh.RecombineAll", 1)
             gmsh.option.setNumber("Mesh.RecombinationAlgorithm", 2)
         gmsh.option.setNumber("Mesh.MeshSizeMax", size)
-        gmsh.model.mesh.generate(3 if kind != "mixed" else 2)
+        gmsh.model.mesh.generate(3 if kind in ("tet", "prism") else 2)
         gmsh.write(str(path))
     finally:
         gmsh.finalize()

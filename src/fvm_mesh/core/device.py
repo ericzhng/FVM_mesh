@@ -97,7 +97,7 @@ class DeviceMesh:
         "nodes", "owner", "neighbour", "cell_types", "face_centers", "face_sf", "face_areas",
         "face_normals", "face_d", "face_weights", "face_delta_coeffs", "face_nonorth_delta_coeffs",
         "face_non_orthogonality", "face_skewness", "cell_centers", "cell_volumes",
-        "cell_face_signs",
+        "cell_face_signs", "face_shift",
     )  # fmt: skip
     _SCALARS = ("dim", "n_nodes", "n_cells", "n_faces", "n_internal_faces", "n_boundary_faces",
                 "n_owned_cells", "n_halo_cells")  # fmt: skip
@@ -112,7 +112,8 @@ class DeviceMesh:
             raise AttributeError(name)
         if name in self._ARRAYS:
             if name not in self._cache:
-                self._cache[name] = self.backend.asarray(getattr(self.host, name))
+                host = getattr(self.host, name)
+                self._cache[name] = None if host is None else self.backend.asarray(host)
             return self._cache[name]
         if name in self._SCALARS:
             return getattr(self.host, name)

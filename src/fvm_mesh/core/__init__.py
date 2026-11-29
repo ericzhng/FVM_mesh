@@ -10,6 +10,7 @@ from .csr import Csr
 from .device import Backend, DeviceMesh, bind_device, get_backend
 from .decompose import decompose
 from .mesh import CommPlan, Mesh, PartitionInfo, Patch
+from .periodic import PeriodicPair, make_periodic
 from .partition import cell_adjacency, partition_mesh, partition_summary
 from .serialization import load_mesh, save_mesh
 from .structured import structured_box
@@ -32,6 +33,7 @@ __all__ = [
     "Mesh",
     "MpiComm",
     "PartitionInfo",
+    "PeriodicPair",
     "Patch",
     "SerialComm",
     "ThreadComm",
@@ -45,6 +47,7 @@ __all__ = [
     "get_backend",
     "global_sum_owned",
     "load_mesh",
+    "make_periodic",
     "load_rank_mesh",
     "partition_mesh",
     "partition_summary",

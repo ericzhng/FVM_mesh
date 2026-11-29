@@ -89,6 +89,7 @@ def face_interpolation(
     face_centers: np.ndarray,
     face_sf: np.ndarray,
     cell_centers: np.ndarray,
+    neighbour_shift: np.ndarray | None = None,
 ) -> dict[str, np.ndarray]:
     """Per-face FVM interpolation data.
 
@@ -96,11 +97,14 @@ def face_interpolation(
     (owner weight; 1 on boundary faces), ``delta_coeffs`` (1/|d|),
     ``nonorth_delta_coeffs`` (1/max(n.d, 0.05|d|)), ``non_orthogonality``
     (degrees) and ``skewness`` (|Cf - Ci| / |d|, Ci = line/face intersection).
+    ``neighbour_shift`` (``(n_internal, 3)``) is added to neighbour centres (periodic faces).
     """
     nf = face_sf.shape[0]
     co = cell_centers[owner]
     other = face_centers.copy()
     other[:n_internal] = cell_centers[neighbour]
+    if neighbour_shift is not None:  # periodic faces: neighbour image next to the owner
+        other[:n_internal] += neighbour_shift
     d = other - co
     area = np.linalg.norm(face_sf, axis=1)
     n = face_sf / np.maximum(area, _TINY)[:, None]

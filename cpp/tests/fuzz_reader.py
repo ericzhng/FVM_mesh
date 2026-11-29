@@ -25,7 +25,7 @@ if r.returncode:
     sys.exit(r.stderr)
 (d / "e.txt").write_text("dim 3\n")
 
-big = structured_box((4, 4, 2))
+big = structured_box((4, 4, 2), periodic=(True, False, False))  # exercises face_shift + periodic_json
 meshes = {"local": decompose(big, partition_mesh(big, 2, "rcb"))[0], "global2d": structured_box((3, 3))}
 bad = []
 for name, mesh in meshes.items():

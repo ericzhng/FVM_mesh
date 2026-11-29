@@ -66,6 +66,13 @@ struct PartitionInfo {
     std::vector<std::int64_t> interface_ranks, interface_offsets;  // face ranges of interface faces
 };
 
+// Merged periodic pair: x_B = x_A + offset (faces of both patches are internal faces now).
+struct PeriodicPair {
+    std::string name_a, name_b;
+    double offset[3] = {0, 0, 0};
+    std::int64_t n_faces = 0;
+};
+
 struct Mesh {
     int dim = 0;
     std::size_t n_nodes = 0, n_cells = 0, n_faces = 0, n_internal_faces = 0;
@@ -84,6 +91,12 @@ struct Mesh {
     std::vector<double> face_non_orthogonality, face_skewness;                      // (n_faces)
     std::vector<double> cell_centers;  // (n_cells, 3)
     std::vector<double> cell_volumes;  // (n_cells)
+
+    // Periodic meshes: for each internal face the vector added to the *neighbour* cell centre to get
+    // its image next to the owner (zero for ordinary faces). Empty when the mesh has no periodic faces.
+    // face_d, face_weights, ... already account for it.
+    std::vector<double> face_shift;  // (n_internal_faces, 3) or empty
+    std::vector<PeriodicPair> periodic;
 
     std::vector<Patch> patches;
     std::map<std::string, std::vector<std::int32_t>> cell_zones;
@@ -451,6 +464,74 @@ inline Csr check_csr(Csr c, const std::string& name, std::int64_t rows, std::int
     return c;
 }
 
+// Parser for periodic_json: [{"name_a": "...", "name_b": "...", "offset": [x, y, z], "n_faces": N}, ...]
+inline std::vector<PeriodicPair> parse_periodic(const std::string& s) {
+    std::vector<PeriodicPair> out;
+    std::size_t i = 0;
+    auto at = [&]() -> char {
+        if (i >= s.size()) fail("periodic_json: unexpected end");
+        return s[i];
+    };
+    auto skip = [&] { while (i < s.size() && std::isspace(static_cast<unsigned char>(s[i]))) ++i; };
+    auto str = [&]() {
+        if (at() != '"') fail("periodic_json: expected string");
+        std::string r;
+        for (++i; at() != '"'; ++i) r += (s[i] == '\\' && i + 1 < s.size()) ? s[++i] : s[i];
+        ++i;
+        return r;
+    };
+    auto number = [&]() {
+        std::size_t j = i;
+        while (j < s.size() && (std::isdigit(static_cast<unsigned char>(s[j])) || std::strchr("+-.eE", s[j]))) ++j;
+        if (j == i) fail("periodic_json: expected number");
+        const double v = std::stod(s.substr(i, j - i));
+        i = j;
+        return v;
+    };
+    skip();
+    if (at() != '[') fail("periodic_json: expected array");
+    ++i; skip();
+    while (at() != ']') {
+        if (at() != '{') fail("periodic_json: expected object");
+        ++i;
+        PeriodicPair p;
+        while (true) {
+            skip();
+            if (at() == '}') { ++i; break; }
+            const std::string key = str();
+            skip();
+            if (at() != ':') fail("periodic_json: expected ':'");
+            ++i; skip();
+            if (at() == '"') {
+                const std::string v = str();
+                if (key == "name_a") p.name_a = v; else if (key == "name_b") p.name_b = v;
+            } else if (at() == '[') {
+                ++i;
+                for (int k = 0; k < 3; ++k) {
+                    skip();
+                    const double v = number();
+                    if (key == "offset") p.offset[k] = v;
+                    skip();
+                    if (at() == ',') ++i;
+                }
+                skip();
+                if (at() != ']') fail("periodic_json: offset must have 3 entries");
+                ++i;
+            } else {
+                const double v = number();
+                if (key == "n_faces") p.n_faces = static_cast<std::int64_t>(v);
+            }
+            skip();
+            if (at() == ',') ++i;
+        }
+        out.push_back(p);
+        skip();
+        if (at() == ',') ++i;
+        skip();
+    }
+    return out;
+}
+
 inline Csr load_csr(const Zip& z, const std::string& prefix, std::int64_t rows = -1, std::int64_t bound = -1) {
     Csr c;
     c.offsets = z.get(prefix + "_offsets").as<std::int64_t>();
@@ -543,6 +624,11 @@ inline Mesh load_mesh(const std::string& path) {
     opt("face_non_orthogonality", m.face_non_orthogonality, 1);
     opt("face_skewness", m.face_skewness, 1);
 
+    if (z.has("face_shift")) {
+        m.face_shift = z.get("face_shift").as<double>();
+        if (m.face_shift.size() != 3 * m.n_internal_faces) fail("face_shift has the wrong size");
+        m.periodic = detail::parse_periodic(z.get("periodic_json").str());
+    }
     m.patches = detail::parse_patches(z.get("patches_json").str());
     for (const auto& p : m.patches)
         if (p.start < 0 || p.size < 0 || static_cast<std::size_t>(p.start + p.size) > m.n_faces)

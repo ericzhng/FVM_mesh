@@ -87,6 +87,13 @@ def check_mesh(
         if rel.max() > closure_tol:
             r.errors.append(f"cells are not closed (max relative error {rel.max():.2e})")
 
+    if mesh.face_shift is not None and mesh.face_shift.shape != (ni, 3):
+        r.errors.append("face_shift must have one row per internal face")
+    if mesh.periodic:
+        r.stats["n_periodic_faces"] = float(mesh.periodic_faces.size)
+        if part is None and mesh.periodic_faces.size != sum(p.n_faces for p in mesh.periodic):
+            r.errors.append("periodic face count does not match the periodic records")
+
     used = np.zeros(mesh.n_nodes, dtype=bool)
     used[mesh.cell_nodes.indices] = True
     if not used.all():

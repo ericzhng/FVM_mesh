@@ -88,6 +88,8 @@ def decompose(
     if halo_type == "face":
         adj = cell_adjacency(mesh)
     elif halo_type == "node":
+        if mesh.periodic:
+            raise NotImplementedError("halo_type='node' does not cross periodic boundaries yet")
         adj = _node_adjacency(mesh)
     else:
         raise ValueError("halo_type must be 'face' or 'node'")
@@ -169,6 +171,11 @@ def _build_local(mesh: Mesh, parts, rank, halos, sent) -> Mesh:
     fnodes = Csr(fnodes.offsets, as_index(np.searchsorted(node_gid, fnodes.indices)))
     sf = mesh.face_sf[gf].copy()
     sf[flip] *= -1.0
+    shift_l = None
+    if mesh.face_shift is not None:
+        n_int_l = inner.size + iface.size
+        shift_l = mesh.face_shift[gf[:n_int_l]].copy()
+        shift_l[: inner.size][swap_i] *= -1.0  # swapped owner/neighbour mirrors the image
     owner_l = g2l[own_g[gf]]
     neigh_l = g2l[nei_g[gf[: inner.size + iface.size]]]
     owner_l[: inner.size][flip[: inner.size]] = g2l[nei_g[inner]][swap_i]
@@ -221,4 +228,6 @@ def _build_local(mesh: Mesh, parts, rank, halos, sent) -> Mesh:
         cell_volumes=mesh.cell_volumes[cell_gid],
         cell_zones=zones,
         partition=info,
+        face_shift=shift_l,
+        periodic=mesh.periodic,
     )

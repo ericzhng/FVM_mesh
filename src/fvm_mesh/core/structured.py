@@ -17,6 +17,7 @@ def structured_box(
     shape: Sequence[int],
     lengths: Sequence[float] | None = None,
     origin: Sequence[float] | None = None,
+    periodic: Sequence[bool] | None = None,
 ) -> Mesh:
     """Create a uniform box mesh.
 
@@ -26,6 +27,8 @@ def structured_box(
         origin: lower corner (default 0).
 
     Patches are named ``xmin, xmax, ymin, ymax[, zmin, zmax]`` (tags 1..2*dim).
+    ``periodic[d]=True`` merges the ``d``-direction pair into internal periodic faces
+    (see :func:`fvm_mesh.core.periodic.make_periodic`); those patches then disappear.
     """
     shape = tuple(int(s) for s in shape)
     dim = len(shape)
@@ -63,10 +66,23 @@ def structured_box(
             tag[np.abs(fc[:, d] - lo[d]) < tol] = 2 * d + 1
         return tag
 
-    return build_mesh(
+    mesh = build_mesh(
         nodes,
         cells,
         np.full(conn.shape[0], etype),
         boundary_tagger=tagger,
         patch_names={i + 1: _NAMES[i] for i in range(2 * dim)},
     )
+    if periodic is not None and any(periodic):
+        from .periodic import make_periodic
+
+        if len(periodic) != dim:
+            raise ValueError("periodic needs one flag per direction")
+        pairs = []
+        for d in range(dim):
+            if periodic[d]:
+                off = np.zeros(3)
+                off[d] = lengths[d]
+                pairs.append((_NAMES[2 * d], _NAMES[2 * d + 1], off))
+        mesh = make_periodic(mesh, pairs)
+    return mesh

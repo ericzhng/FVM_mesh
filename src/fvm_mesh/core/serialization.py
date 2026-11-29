@@ -7,7 +7,8 @@ Schema version 1.  Every array is stored under a flat, C-contiguous key
 face_nodes_{offsets,indices}, cell_faces_{offsets,indices}, cell_face_signs,
 owner, neighbour, face_centers, face_sf, face_d, face_weights,
 face_delta_coeffs, face_nonorth_delta_coeffs, face_non_orthogonality,
-face_skewness, cell_centers, cell_volumes, patches_json, zone__<name>`` and,
+face_skewness, cell_centers, cell_volumes, patches_json, zone__<name>``,
+optional ``face_shift`` (n_internal, 3) and ``periodic_json`` (periodic meshes) and,
 for local meshes, ``part_*`` keys (see :class:`PartitionInfo`) plus
 ``part_comm_{ranks,send_offsets,send_indices,recv_offsets,recv_indices}``.
 Patch json: ``[{"name","kind","start","size","tag"}, ...]``.
@@ -27,6 +28,7 @@ import numpy as np
 
 from .csr import Csr, as_index
 from .mesh import CommPlan, Mesh, PartitionInfo, Patch
+from .periodic import PeriodicPair
 
 FORMAT_VERSION = 1
 
@@ -58,6 +60,9 @@ def save_mesh(mesh: Mesh, path: str | Path, compress: bool = True) -> None:
         "cell_volumes": mesh.cell_volumes,
         "patches_json": np.array(json.dumps([asdict(p) for p in mesh.patches])),
     }
+    if mesh.face_shift is not None:
+        d["face_shift"] = mesh.face_shift
+        d["periodic_json"] = np.array(json.dumps([asdict(p) for p in mesh.periodic]))
     for name, ids in mesh.cell_zones.items():
         d[f"zone__{name}"] = as_index(ids)
     p = mesh.partition
@@ -90,6 +95,12 @@ def load_mesh(path: str | Path) -> Mesh:
             raise ValueError(f"unsupported mesh format version {v}")
         patches = [Patch(**q) for q in json.loads(str(z["patches_json"]))]
         zones = {k[6:]: z[k] for k in z.files if k.startswith("zone__")}
+        shift = z["face_shift"] if "face_shift" in z.files else None
+        periodic = []
+        if "periodic_json" in z.files:
+            for q in json.loads(str(z["periodic_json"])):
+                q["offset"] = tuple(q["offset"])
+                periodic.append(PeriodicPair(**q))
         part = None
         if "part_scalars" in z.files:
             s = z["part_scalars"]
@@ -122,4 +133,6 @@ def load_mesh(path: str | Path) -> Mesh:
             cell_volumes=z["cell_volumes"],
             cell_zones=zones,
             partition=part,
+            face_shift=shift,
+            periodic=periodic,
         )

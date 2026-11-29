@@ -56,6 +56,10 @@ def expected(m):
         "sum_face_node_ids": float(m.face_nodes.indices.astype(np.int64).sum()),
         "n_patches": len(m.patches),
     }  # fmt: skip
+    v["sum_abs_shift"] = 0.0 if m.face_shift is None else float(np.abs(m.face_shift).sum())
+    v["n_periodic_pairs"] = len(m.periodic)
+    v["n_periodic_faces"] = sum(q.n_faces for q in m.periodic)
+    v["sum_abs_offset"] = sum(abs(x) for q in m.periodic for x in q.offset)
     for p in m.patches:
         v[f"patch_size.{p.name}"] = p.size
         v[f"patch_start.{p.name}"] = p.start
@@ -84,6 +88,14 @@ def run(exe, mesh, tmp_path, compress):
 @pytest.mark.parametrize("dims", [(5, 4), (3, 3, 3)])
 def test_global_and_local_meshes_stored(plain_exe, tmp_path, dims):
     m = structured_box(dims)
+    for mesh in [m, *decompose(m, partition_mesh(m, 3, "rcb"), n_halo_layers=2)]:
+        r = run(plain_exe, mesh, tmp_path, compress=False)
+        assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_periodic_meshes(plain_exe, tmp_path):
+    m = structured_box((6, 5, 4), lengths=(2.0, 1.0, 1.5), periodic=(True, False, True))
+    assert m.periodic and m.face_shift is not None
     for mesh in [m, *decompose(m, partition_mesh(m, 3, "rcb"), n_halo_layers=2)]:
         r = run(plain_exe, mesh, tmp_path, compress=False)
         assert r.returncode == 0, r.stdout + r.stderr

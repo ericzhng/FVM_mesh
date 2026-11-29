@@ -26,6 +26,11 @@ static std::map<std::string, double> measure(const Mesh& m) {
     if (!m.face_weights.empty()) for (auto x : m.face_weights) w += x;
     v["sum_volume"] = vol; v["sum_area"] = area; v["sum_weights"] = w; v["sum_sfx"] = sfx;
     v["sum_owner"] = so; v["sum_neighbour"] = sn; v["sum_face_node_ids"] = sfn;
+    double shift = 0, off = 0, nper = 0;
+    for (auto x : m.face_shift) shift += std::fabs(x);
+    for (const auto& q : m.periodic) { off += std::fabs(q.offset[0]) + std::fabs(q.offset[1]) + std::fabs(q.offset[2]); nper += static_cast<double>(q.n_faces); }
+    v["sum_abs_shift"] = shift; v["sum_abs_offset"] = off; v["n_periodic_faces"] = nper;
+    v["n_periodic_pairs"] = static_cast<double>(m.periodic.size());
     v["n_patches"] = static_cast<double>(m.patches.size());
     for (const auto& p : m.patches) { v["patch_size." + p.name] = static_cast<double>(p.size); v["patch_start." + p.name] = static_cast<double>(p.start); }
     for (const auto& z : m.cell_zones) v["zone." + z.first] = static_cast<double>(z.second.size());

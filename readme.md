@@ -37,6 +37,22 @@ for m in locals_:
     save_mesh(m, f"case.rank{m.partition.rank}.npz")
 ```
 
+### Periodic boundaries
+
+```python
+from fvm_mesh import structured_box, make_periodic
+mesh = structured_box((64, 32, 32), lengths=(4, 2, 2), periodic=(True, False, True))
+# any mesh with matching patches (node/face-matched, e.g. gmsh setPeriodic):
+mesh = make_periodic(read_gmsh("channel.msh"), [("inlet", "outlet")])   # offset inferred, or pass it
+```
+
+Each matched pair of boundary faces is merged into one *internal* face between the two cells, so cell
+adjacency, partitioning, halos, operators and file formats need no special cases (a periodic pair may
+straddle ranks and then simply becomes an interface face). `mesh.face_shift` holds, per internal face, the
+vector to add to the neighbour cell centre to get its image next to the owner (`None` without periodic
+faces); `face_d`, `face_weights`, non-orthogonality and skewness already include it. Limits: translation
+periodicity only, `halo_type="node"` does not cross periodic faces, and a periodic direction needs >= 2 cells.
+
 ### Running in parallel
 
 ```python
@@ -132,7 +148,8 @@ Done: face-based core, vectorised geometry, decomposition, serialization, valida
 communicators with overlapped halo exchange, per-rank mesh files, tests (including real `mpiexec -n 4`).
 CuPy backend (device views, SpMV operators, GPU halo pack/unpack, GPU-per-rank binding).
 C++ header-only reader with validation, fuzzing and an MPI halo example.
-Next: periodic boundaries, parallel output (HDF5/VTK),
+Periodic (translation) boundaries.
+Next: parallel output (HDF5/VTK),
 parallel partitioning for meshes that do not fit on one node.
 
 The older cell-based `fvm_mesh.polymesh` / `fvm_mesh.meshgen` modules remain for compatibility
