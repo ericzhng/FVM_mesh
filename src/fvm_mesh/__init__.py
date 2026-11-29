@@ -1,13 +1,50 @@
-"""
-FVM-Mesh
+"""FVM-Mesh: face-based, partition-aware unstructured meshes for finite volume solvers.
 
-A Python package for creating and manipulating Finite Volume Method (FVM) meshes.
+The supported API lives in :mod:`fvm_mesh.core` and is re-exported here.
+``meshgen`` (Gmsh geometry/meshing helpers) and ``polymesh`` (legacy,
+cell-based API) are imported lazily because they need ``gmsh``/``matplotlib``.
 """
 
-from . import meshgen
-from . import polymesh
+import importlib
+
+from .core import (
+    CheckReport,
+    CommPlan,
+    Csr,
+    Mesh,
+    PartitionInfo,
+    Patch,
+    build_mesh,
+    check_decomposition,
+    check_mesh,
+    load_mesh,
+    read_gmsh,
+    save_mesh,
+    structured_box,
+)
+
+__version__ = "4.0.0.dev0"
 
 __all__ = [
+    "CheckReport",
+    "CommPlan",
+    "Csr",
+    "Mesh",
+    "PartitionInfo",
+    "Patch",
+    "build_mesh",
+    "check_decomposition",
+    "check_mesh",
+    "load_mesh",
+    "read_gmsh",
+    "save_mesh",
+    "structured_box",
     "meshgen",
     "polymesh",
 ]
+
+
+def __getattr__(name):
+    if name in ("meshgen", "polymesh"):
+        return importlib.import_module(f".{name}", __name__)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
