@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 This module defines the PolyMesh class, a comprehensive data structure for
 representing 2D and 3D unstructured polygonal meshes. It is designed to be a
@@ -10,12 +9,12 @@ all necessary geometric and topological properties, and provides utilities for
 analysis and visualization.
 """
 
-from typing import Any, Dict, List, Tuple
 from collections import Counter
+from typing import Any
 
-import numpy as np
 import gmsh
 import matplotlib.pyplot as plt
+import numpy as np
 
 from .quality import MeshQuality
 from .reporting import format_quality_summary
@@ -101,19 +100,19 @@ class PolyMesh:
 
         # Topology Data (read or defined)
         self.node_coords: np.ndarray = np.array([])
-        self.cell_node_connectivity: List[List[int]] = []
+        self.cell_node_connectivity: list[list[int]] = []
         self.cell_element_types: np.ndarray = np.array([])
-        self.element_type_properties: Dict[int, Dict[str, Any]] = {}
+        self.element_type_properties: dict[int, dict[str, Any]] = {}
 
         # Topology Data (derived)
-        self.cell_face_nodes: List[List[List[int]]] = []
+        self.cell_face_nodes: list[list[list[int]]] = []
         self.cell_neighbors: np.ndarray = np.array([])
         self.cell_face_tags: np.ndarray = np.array([])
 
         # Boundary Data
         self.boundary_face_nodes: np.ndarray = np.array([])
         self.boundary_face_tags: np.ndarray = np.array([])
-        self.boundary_patch_map: Dict[str, int] = {}
+        self.boundary_patch_map: dict[str, int] = {}
 
         # Computed Geometric Properties
         self.cell_centroids: np.ndarray = np.array([])
@@ -124,7 +123,7 @@ class PolyMesh:
         self.face_to_centroid_distances: np.ndarray = np.array([])
 
         # Internal Data
-        self._tag_to_index: Dict[int, int] = {}
+        self._tag_to_index: dict[int, int] = {}
 
         # Quality Metrics
         self.quality: MeshQuality | None = None
@@ -201,7 +200,7 @@ class PolyMesh:
         mesh.element_type_properties[0] = {"name": "Quad 4", "num_nodes": 4}
 
         # --- Find and tag boundary faces ---
-        face_to_cells: Dict[Tuple[int, ...], List[int]] = {}
+        face_to_cells: dict[tuple[int, ...], list[int]] = {}
         temp_cell_faces = [
             [[conn[i], conn[(i + 1) % 4]] for i in range(4)]
             for conn in mesh.cell_node_connectivity
@@ -434,7 +433,7 @@ class PolyMesh:
 
         # Use a map to ensure each unique face is processed only once.
         # The key is a frozenset of node indices for order-invariance.
-        faces_map: Dict[frozenset, Dict[str, Any]] = {}
+        faces_map: dict[frozenset, dict[str, Any]] = {}
         physical_groups = gmsh.model.getPhysicalGroups(bdim)
 
         for dim, tag in physical_groups:
@@ -508,7 +507,7 @@ class PolyMesh:
             for conn in self.cell_node_connectivity
         ]
 
-    def _get_faces_for_cell(self, conn: List[int], templates: Dict) -> List[List[int]]:
+    def _get_faces_for_cell(self, conn: list[int], templates: dict) -> list[list[int]]:
         """Helper to get faces for a single cell."""
         num_nodes = len(conn)
         if self.dimension == 2:
@@ -532,7 +531,7 @@ class PolyMesh:
 
         # --- 1. Build lookup maps ---
         # Map unique faces (as sorted node tuples) to the cells they belong to.
-        face_to_cell_map: Dict[Tuple[int, ...], List[int]] = {}
+        face_to_cell_map: dict[tuple[int, ...], list[int]] = {}
         for cell_idx, faces in enumerate(self.cell_face_nodes):
             for face in faces:
                 key = tuple(sorted(face))
@@ -723,7 +722,7 @@ class PolyMesh:
         print(f"\n{'--- Cell Geometry ---':^80}\n")
         self._print_cell_type_distribution()
         print(f"\n  {'Metric':<20} {'Min':>15} {'Max':>15} {'Average':>15}")
-        print(f"  {'-'*19} {'-'*15} {'-'*15} {'-'*15}")
+        print(f"  {'-' * 19} {'-' * 15} {'-' * 15} {'-' * 15}")
         self._print_stat_line("Cell Volume", self.cell_volumes)
         self._print_stat_line("Face-to-Centroid Dist", self.face_to_centroid_distances)
 
@@ -739,7 +738,7 @@ class PolyMesh:
             type_name = self.element_type_properties.get(type_id, {}).get(
                 "name", "Unknown"
             )
-            print(f"    - {type_name+':':<20} {count}")
+            print(f"    - {type_name + ':':<20} {count}")
 
     def _print_stat_line(self, name: str, data: np.ndarray) -> None:
         """Helper to print a formatted statistics line for a given dataset."""

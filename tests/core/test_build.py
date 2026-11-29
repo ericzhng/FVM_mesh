@@ -10,13 +10,22 @@ def test_structured_geometry(box):
     lengths = np.ptp(m.nodes[:, : m.dim], axis=0)
     assert m.cell_volumes.sum() == pytest.approx(lengths.prod())
     assert m.n_internal_faces + m.n_boundary_faces == m.n_faces
-    assert [p.name for p in m.patches] == ["xmin", "xmax", "ymin", "ymax", "zmin", "zmax"][: 2 * m.dim]
+    assert [p.name for p in m.patches] == [
+        "xmin",
+        "xmax",
+        "ymin",
+        "ymax",
+        "zmin",
+        "zmax",
+    ][: 2 * m.dim]
     # boundary area equals the box surface
     area = m.face_areas[m.n_internal_faces :].sum()
     if m.dim == 2:
         expect = 2 * lengths.sum()
     else:
-        expect = 2 * (lengths[0] * lengths[1] + lengths[1] * lengths[2] + lengths[0] * lengths[2])
+        expect = 2 * (
+            lengths[0] * lengths[1] + lengths[1] * lengths[2] + lengths[0] * lengths[2]
+        )
     assert area == pytest.approx(expect)
     assert m.face_non_orthogonality.max() == pytest.approx(0.0, abs=1e-6)
 
@@ -39,7 +48,9 @@ def test_cell_cells_symmetry(box):
 
 def test_triangle_quad_mix_and_clockwise_input():
     # two triangles + one quad, one triangle given clockwise
-    nodes = np.array([[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0], [2, 0, 0], [2, 1, 0]], float)
+    nodes = np.array(
+        [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0], [2, 0, 0], [2, 1, 0]], float
+    )
     cells = Csr.from_lists([[0, 1, 2], [0, 3, 2], [1, 4, 5, 2]])  # second is clockwise
     m = build_mesh(nodes, cells, np.array([2, 2, 3]))
     assert check_mesh(m).ok
@@ -78,7 +89,9 @@ def test_skewed_quad_geometry():
     m = build_mesh(nodes, Csr.from_lists([[0, 1, 2, 3]]), np.array([3]))
     assert m.cell_volumes[0] == pytest.approx(1.5)
     assert m.cell_centers[0, 0] == pytest.approx(1.0)
-    assert m.cell_centers[0, 1] == pytest.approx(4.0 / 9.0)  # trapezoid: h(a+2b)/(3(a+b))
+    assert m.cell_centers[0, 1] == pytest.approx(
+        4.0 / 9.0
+    )  # trapezoid: h(a+2b)/(3(a+b))
 
 
 def test_hex_pyramid_mixed_3d():
@@ -92,10 +105,14 @@ def test_hex_pyramid_mixed_3d():
     assert rep.ok, rep
     assert m.n_internal_faces == 1
     assert m.cell_volumes == pytest.approx([1.0, 1.0 / 3.0])
-    assert m.cell_centers[1, 2] == pytest.approx(1.25)  # pyramid centroid: 1/4 of height
+    assert m.cell_centers[1, 2] == pytest.approx(
+        1.25
+    )  # pyramid centroid: 1/4 of height
 
 
-@pytest.mark.skipif(__import__("sys").platform != "win32", reason="Windows-only gmsh PATH bug")
+@pytest.mark.skipif(
+    __import__("sys").platform != "win32", reason="Windows-only gmsh PATH bug"
+)
 def test_read_gmsh_does_not_corrupt_process_path(tmp_path):
     import subprocess
 
@@ -109,4 +126,7 @@ def test_read_gmsh_does_not_corrupt_process_path(tmp_path):
     read_gmsh(path)
     assert _get_win32_path() == before
     # programs are still found by bare name
-    assert subprocess.run(["where", "python"], capture_output=True).returncode == 0
+    assert (
+        subprocess.run(["where", "python"], capture_output=True, check=False).returncode
+        == 0
+    )

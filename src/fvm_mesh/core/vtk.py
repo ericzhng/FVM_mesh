@@ -16,8 +16,8 @@ from __future__ import annotations
 
 import base64
 import os
+from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import Dict, List, Mapping, Optional, Sequence
 from xml.sax.saxutils import quoteattr
 
 import numpy as np
@@ -69,10 +69,10 @@ def _prepare_piece(mesh: Mesh, owned_only: bool):
 
 
 def write_vtu(
-    path: "str | os.PathLike",
+    path: str | os.PathLike,
     mesh: Mesh,
-    cell_data: Optional[Mapping[str, np.ndarray]] = None,
-    point_data: Optional[Mapping[str, np.ndarray]] = None,
+    cell_data: Mapping[str, np.ndarray] | None = None,
+    point_data: Mapping[str, np.ndarray] | None = None,
     *,
     owned_only: bool = True,
     binary: bool = True,
@@ -88,11 +88,13 @@ def write_vtu(
         add_partition_arrays: add ``rank`` and ``global_cell_id`` cell arrays for partitioned meshes.
     """
     n, pts, conn, offs, types, used = _prepare_piece(mesh, owned_only)
-    cdata: Dict[str, np.ndarray] = {}
+    cdata: dict[str, np.ndarray] = {}
     for k, v in (cell_data or {}).items():
         v = np.asarray(v)
         if v.shape[0] < n:
-            raise ValueError(f"cell field {k!r} has {v.shape[0]} rows, need at least {n}")
+            raise ValueError(
+                f"cell field {k!r} has {v.shape[0]} rows, need at least {n}"
+            )
         cdata[k] = v[:n]
     if add_partition_arrays and mesh.partition is not None:
         cdata["rank"] = np.full(n, mesh.partition.rank, dtype=np.int32)
@@ -104,13 +106,17 @@ def write_vtu(
             raise ValueError(f"point field {k!r} needs {mesh.n_nodes} rows")
         pdata[k] = v[used]
 
-    out: List[str] = [
+    out: list[str] = [
         '<?xml version="1.0"?>\n',
         '<VTKFile type="UnstructuredGrid" version="1.0" byte_order="LittleEndian" header_type="UInt64">\n',
         "  <UnstructuredGrid>\n",
         f'    <Piece NumberOfPoints="{pts.shape[0]}" NumberOfCells="{n}">\n',
-        "      <PointData>\n" + "".join(_array_xml(k, v, binary) for k, v in pdata.items()) + "      </PointData>\n",
-        "      <CellData>\n" + "".join(_array_xml(k, v, binary) for k, v in cdata.items()) + "      </CellData>\n",
+        "      <PointData>\n"
+        + "".join(_array_xml(k, v, binary) for k, v in pdata.items())
+        + "      </PointData>\n",
+        "      <CellData>\n"
+        + "".join(_array_xml(k, v, binary) for k, v in cdata.items())
+        + "      </CellData>\n",
         "      <Points>\n" + _array_xml("Points", pts, binary) + "      </Points>\n",
         "      <Cells>\n",
         _array_xml("connectivity", conn, binary),
@@ -125,10 +131,10 @@ def write_vtu(
 
 
 def write_pvtu(
-    path: "str | os.PathLike",
+    path: str | os.PathLike,
     pieces: Sequence[str],
     cell_arrays: Mapping[str, np.ndarray],
-    point_arrays: Optional[Mapping[str, np.ndarray]] = None,
+    point_arrays: Mapping[str, np.ndarray] | None = None,
 ) -> None:
     """Write the parallel master file.
 
@@ -145,8 +151,12 @@ def write_pvtu(
         '<?xml version="1.0"?>\n',
         '<VTKFile type="PUnstructuredGrid" version="1.0" byte_order="LittleEndian" header_type="UInt64">\n',
         '  <PUnstructuredGrid GhostLevel="0">\n',
-        "    <PPointData>\n" + "".join(decl(k, v) for k, v in (point_arrays or {}).items()) + "    </PPointData>\n",
-        "    <PCellData>\n" + "".join(decl(k, v) for k, v in cell_arrays.items()) + "    </PCellData>\n",
+        "    <PPointData>\n"
+        + "".join(decl(k, v) for k, v in (point_arrays or {}).items())
+        + "    </PPointData>\n",
+        "    <PCellData>\n"
+        + "".join(decl(k, v) for k, v in cell_arrays.items())
+        + "    </PCellData>\n",
         '    <PPoints>\n      <PDataArray type="Float64" Name="Points" NumberOfComponents="3"/>\n    </PPoints>\n',
     ]
     lines += [f"    <Piece Source={quoteattr(p)}/>\n" for p in pieces]
@@ -158,14 +168,15 @@ def write_pvtu(
 class PvdWriter:
     """ParaView time-series collection; rewritten on every :meth:`add`."""
 
-    def __init__(self, path: "str | os.PathLike") -> None:
+    def __init__(self, path: str | os.PathLike) -> None:
         self.path = Path(path)
-        self.entries: List[tuple] = []
+        self.entries: list[tuple] = []
 
     def add(self, time: float, file: str) -> None:
         self.entries.append((float(time), file))
         body = "".join(
-            f'    <DataSet timestep="{t!r}" group="" part="0" file={quoteattr(f)}/>\n' for t, f in self.entries
+            f'    <DataSet timestep="{t!r}" group="" part="0" file={quoteattr(f)}/>\n'
+            for t, f in self.entries
         )
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.path.write_text(
@@ -186,18 +197,33 @@ class ParallelVtkWriter:
     For a serial (non-partitioned) mesh a single ``.vtu`` is written and the ``.pvtu`` is skipped.
     """
 
-    def __init__(self, mesh: Mesh, comm, directory: "str | os.PathLike", name: str, binary: bool = True) -> None:
-        self.mesh, self.comm, self.dir, self.name, self.binary = mesh, comm, Path(directory), name, binary
+    def __init__(
+        self,
+        mesh: Mesh,
+        comm,
+        directory: str | os.PathLike,
+        name: str,
+        binary: bool = True,
+    ) -> None:
+        self.mesh, self.comm, self.dir, self.name, self.binary = (
+            mesh,
+            comm,
+            Path(directory),
+            name,
+            binary,
+        )
         self.step = 0
         self._pvd = PvdWriter(self.dir / f"{name}.pvd") if comm.rank == 0 else None
         self.dir.mkdir(parents=True, exist_ok=True)
 
-    def write(self, time: float, cell_data: Optional[Mapping[str, np.ndarray]] = None,
-              point_data: Optional[Mapping[str, np.ndarray]] = None) -> str:  # fmt: skip
+    def write(self, time: float, cell_data: Mapping[str, np.ndarray] | None = None,
+              point_data: Mapping[str, np.ndarray] | None = None) -> str:  # fmt: skip
         """Write one time step; returns the master file name (``.pvtu`` or ``.vtu``)."""
         tag = f"{self.name}_{self.step:06d}"
         piece = f"{tag}_r{self.comm.rank}.vtu"
-        write_vtu(self.dir / piece, self.mesh, cell_data, point_data, binary=self.binary)
+        write_vtu(
+            self.dir / piece, self.mesh, cell_data, point_data, binary=self.binary
+        )
         pieces = self.comm.gather(piece, root=0)
         master = piece
         if self.comm.size > 1:
@@ -207,7 +233,12 @@ class ParallelVtkWriter:
                 arrays = {k: np.asarray(v)[:n] for k, v in (cell_data or {}).items()}
                 arrays["rank"] = np.zeros(1, dtype=np.int32)
                 arrays["global_cell_id"] = np.zeros(1, dtype=np.int64)
-                write_pvtu(self.dir / master, pieces, arrays, {k: np.asarray(v) for k, v in (point_data or {}).items()})
+                write_pvtu(
+                    self.dir / master,
+                    pieces,
+                    arrays,
+                    {k: np.asarray(v) for k, v in (point_data or {}).items()},
+                )
         if self.comm.rank == 0:
             self._pvd.add(time, master)
         self.comm.barrier()  # all pieces exist when write() returns

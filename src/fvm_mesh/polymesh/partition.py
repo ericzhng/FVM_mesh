@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 Legacy mesh partitioning for :class:`PolyMesh` (deprecated).
 
@@ -10,7 +9,7 @@ all platforms) instead of a bundled Windows-only DLL.
 from __future__ import annotations
 
 import warnings
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING
 
 import numpy as np
 from scipy.sparse import csr_matrix
@@ -22,10 +21,10 @@ if TYPE_CHECKING:
 
 
 def partition_mesh(
-    mesh: "PolyMesh",
+    mesh: PolyMesh,
     n_parts: int,
     method: str = "auto",
-    cell_weights: Optional[np.ndarray] = None,
+    cell_weights: np.ndarray | None = None,
 ) -> np.ndarray:
     """
     Partitions mesh cells into ``n_parts`` parts.
@@ -62,7 +61,7 @@ def partition_mesh(
     raise NotImplementedError(f"Partition method '{method}' not implemented")
 
 
-def _adjacency(mesh: "PolyMesh") -> csr_matrix:
+def _adjacency(mesh: PolyMesh) -> csr_matrix:
     """Symmetric cell adjacency matrix built from ``mesh.cell_neighbors``."""
     if mesh.cell_neighbors.size == 0:
         mesh.analyze_mesh()

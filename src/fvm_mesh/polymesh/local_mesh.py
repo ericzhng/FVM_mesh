@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 Tools for creating and managing local meshes in a distributed environment.
 
@@ -18,7 +17,8 @@ Classes:
 """
 
 import copy
-from typing import Any, Dict, List, Sequence, Tuple
+from collections.abc import Sequence
+from typing import Any
 
 import numpy as np
 import numpy.typing as npt
@@ -28,8 +28,8 @@ from .reorder import renumber_cells, renumber_nodes
 
 
 def _remap_connectivity(
-    global_connectivity: Sequence[npt.NDArray[np.int_]], g2l_map: Dict[int, int]
-) -> List[List[int]]:
+    global_connectivity: Sequence[npt.NDArray[np.int_]], g2l_map: dict[int, int]
+) -> list[list[int]]:
     """
     Remaps a global connectivity sequence to a local one.
 
@@ -54,8 +54,8 @@ def _remap_connectivity(
 
 
 def _initialize_cell_maps(
-    halo_info: Dict[str, List[int]],
-) -> Tuple[npt.NDArray[np.int_], Dict[int, int]]:
+    halo_info: dict[str, list[int]],
+) -> tuple[npt.NDArray[np.int_], dict[int, int]]:
     """
     Initializes local-to-global and global-to-local cell maps.
 
@@ -80,7 +80,7 @@ def _initialize_cell_maps(
 
 def _initialize_node_maps(
     global_mesh: PolyMesh, l2g_cells: npt.NDArray[np.int_]
-) -> Tuple[npt.NDArray[np.int_], Dict[int, int]]:
+) -> tuple[npt.NDArray[np.int_], dict[int, int]]:
     """
     Initializes local-to-global and global-to-local node maps.
 
@@ -133,11 +133,11 @@ class LocalMesh(PolyMesh):
         num_owned_cells: int,
         num_halo_cells: int,
         l2g_cells: npt.NDArray[np.int_],
-        g2l_cells: Dict[int, int],
+        g2l_cells: dict[int, int],
         l2g_nodes: npt.NDArray[np.int_],
-        g2l_nodes: Dict[int, int],
-        send_map: Dict[int, List[int]],
-        recv_map: Dict[int, List[int]],
+        g2l_nodes: dict[int, int],
+        send_map: dict[int, list[int]],
+        recv_map: dict[int, list[int]],
     ):
         """
         Initializes a LocalMesh object.
@@ -181,8 +181,8 @@ class LocalMesh(PolyMesh):
         Args:
             global_mesh: The global PolyMesh object.
         """
-        local_boundary_face_nodes: List[List[int]] = []
-        local_boundary_face_tags: List[int] = []
+        local_boundary_face_nodes: list[list[int]] = []
+        local_boundary_face_tags: list[int] = []
 
         if getattr(global_mesh, "boundary_face_nodes", np.array([])).size > 0:
             for i, face_nodes_g in enumerate(global_mesh.boundary_face_nodes):
@@ -230,7 +230,7 @@ class LocalMesh(PolyMesh):
     def from_global_mesh(
         cls,
         global_mesh: PolyMesh,
-        halo_info: Dict[str, Any],
+        halo_info: dict[str, Any],
         rank: int,
         store_order: bool = False,
     ) -> "LocalMesh":

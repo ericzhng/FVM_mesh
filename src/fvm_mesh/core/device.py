@@ -13,12 +13,12 @@ its own ``DeviceMesh``.
 
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import Any
 
 import numpy as np
 import scipy.sparse as _sp
 
-from .mesh import Mesh  # noqa: F401  (type reference)
+from .mesh import Mesh
 
 
 class Backend:
@@ -34,7 +34,9 @@ class Backend:
                 import cupy
                 import cupyx.scipy.sparse as cps
             except ImportError as exc:
-                raise ImportError("backend 'cupy' needs CuPy (pip install cupy-cuda12x / cupy-cuda13x)") from exc
+                raise ImportError(
+                    "backend 'cupy' needs CuPy (pip install cupy-cuda12x / cupy-cuda13x)"
+                ) from exc
             self.xp, self.sparse, self.is_gpu = cupy, cps, True
             self.use()
         else:
@@ -58,7 +60,11 @@ class Backend:
             self.xp.cuda.Device().synchronize()
 
     def __repr__(self) -> str:
-        return f"Backend({self.name!r}, device={self.device_id})" if self.is_gpu else "Backend('numpy')"
+        return (
+            f"Backend({self.name!r}, device={self.device_id})"
+            if self.is_gpu
+            else "Backend('numpy')"
+        )
 
 
 def backend_of(array: Any) -> Backend:
@@ -68,7 +74,7 @@ def backend_of(array: Any) -> Backend:
     return Backend("numpy")
 
 
-def get_backend(spec: "str | Backend | None" = None) -> Backend:
+def get_backend(spec: str | Backend | None = None) -> Backend:
     """``None``/``"numpy"``, ``"cupy"``, ``"cuda"``, ``"cuda:1"`` or a Backend."""
     if isinstance(spec, Backend):
         return spec
@@ -81,7 +87,7 @@ def get_backend(spec: "str | Backend | None" = None) -> Backend:
     raise ValueError(f"cannot interpret backend {spec!r}")
 
 
-def bind_device(comm, n_devices: Optional[int] = None) -> Backend:
+def bind_device(comm, n_devices: int | None = None) -> Backend:
     """CuPy backend for this rank: node-local rank ``% n_devices`` (round robin)."""
     if n_devices is None:
         import cupy
@@ -102,7 +108,7 @@ class DeviceMesh:
     _SCALARS = ("dim", "n_nodes", "n_cells", "n_faces", "n_internal_faces", "n_boundary_faces",
                 "n_owned_cells", "n_halo_cells")  # fmt: skip
 
-    def __init__(self, mesh: Mesh, backend: "Backend | str | None" = "cupy") -> None:
+    def __init__(self, mesh: Mesh, backend: Backend | str | None = "cupy") -> None:
         self.host = mesh
         self.backend = get_backend(backend)
         self._cache: dict[str, Any] = {}

@@ -13,10 +13,10 @@ from __future__ import annotations
 import contextlib
 import os
 import sys
-from typing import Iterator, Optional
+from collections.abc import Iterator
 
 
-def _get_win32_path() -> Optional[str]:
+def _get_win32_path() -> str | None:
     import ctypes
 
     buf = ctypes.create_unicode_buffer(32768)

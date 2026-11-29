@@ -8,8 +8,13 @@ import pytest
 
 from fvm_mesh.core import decompose, partition_mesh, structured_box
 from fvm_mesh.core.comm import (
-    HaloExchanger, SerialComm, distribute_mesh, global_sum_owned,
-    load_rank_mesh, run_ranks, save_decomposition,
+    HaloExchanger,
+    SerialComm,
+    distribute_mesh,
+    global_sum_owned,
+    load_rank_mesh,
+    run_ranks,
+    save_decomposition,
 )
 
 from .test_parallel import green_gauss, phi
@@ -48,7 +53,9 @@ def test_halo_exchange_threads(dims, layers):
     ref = green_gauss(gmesh, phi(gmesh.cell_centers), phi)
 
     def fn(c):
-        m = distribute_mesh(gmesh if c.rank == 0 else None, c, n_halo_layers=layers, method="rcb")
+        m = distribute_mesh(
+            gmesh if c.rank == 0 else None, c, n_halo_layers=layers, method="rcb"
+        )
         halo = HaloExchanger(m, c)
         f = phi(m.cell_centers)
         f[m.n_owned_cells :] = np.nan
@@ -114,7 +121,10 @@ def test_real_mpi_four_ranks():
     driver = Path(__file__).with_name("mpi_driver.py")
     r = subprocess.run(
         [MPIEXEC, "-n", "4", sys.executable, str(driver)],
-        capture_output=True, text=True, timeout=120,
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
     )
     assert r.returncode == 0, r.stdout + r.stderr
     assert r.stdout.count("RANK_OK") == 4

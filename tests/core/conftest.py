@@ -5,7 +5,9 @@ from fvm_mesh.core import structured_box
 
 @pytest.fixture(params=[(6, 5), (4, 3, 3)], ids=["2d", "3d"])
 def box(request):
-    return structured_box(request.param, lengths=[1.0 + 0.5 * i for i in range(len(request.param))])
+    return structured_box(
+        request.param, lengths=[1.0 + 0.5 * i for i in range(len(request.param))]
+    )
 
 
 def gmsh_box_mesh(path, kind="tet", size=0.35):
@@ -41,7 +43,9 @@ def _generate(gmsh, path, kind, size):
             # occ rectangle curves: 1 bottom, 2 right, 3 top, 4 left
             for tag, name in ((1, "bottom"), (2, "right"), (3, "top"), (4, "left")):
                 gmsh.model.addPhysicalGroup(1, [tag], name=name)
-            gmsh.model.mesh.setPeriodic(1, [2], [4], [1, 0, 0, 2, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+            gmsh.model.mesh.setPeriodic(
+                1, [2], [4], [1, 0, 0, 2, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+            )
         else:  # mixed 2-D
             r = gmsh.model.occ.addRectangle(0, 0, 0, 2, 1)
             c = gmsh.model.occ.addDisk(1.0, 0.5, 0, 0.2, 0.2)

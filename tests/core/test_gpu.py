@@ -9,7 +9,7 @@ import pytest
 cp = pytest.importorskip("cupy")
 try:
     _ngpu = cp.cuda.runtime.getDeviceCount()
-except Exception:  # pragma: no cover
+except cp.cuda.runtime.CUDARuntimeError:  # pragma: no cover
     _ngpu = 0
 pytestmark = pytest.mark.skipif(_ngpu == 0, reason="no CUDA device")
 
@@ -22,7 +22,9 @@ from .test_parallel import green_gauss, phi
 
 @pytest.fixture(params=[(7, 6), (5, 4, 4)], ids=["2d", "3d"])
 def mesh(request):
-    return structured_box(request.param, lengths=[1.0 + 0.3 * i for i in range(len(request.param))])
+    return structured_box(
+        request.param, lengths=[1.0 + 0.3 * i for i in range(len(request.param))]
+    )
 
 
 def test_get_backend_specs():
@@ -40,13 +42,15 @@ def test_device_mesh_is_lazy_and_exact(mesh):
     assert dm.owner.dtype == cp.int32 and dm.face_sf.flags.c_contiguous
     assert np.array_equal(cp.asnumpy(dm.face_sf), mesh.face_sf)
     off, idx = dm.cell_faces
-    assert off.dtype == cp.int32 and np.array_equal(cp.asnumpy(idx), mesh.cell_faces.indices)
+    assert off.dtype == cp.int32 and np.array_equal(
+        cp.asnumpy(idx), mesh.cell_faces.indices
+    )
     used = dm.nbytes
     assert used > 0 and dm.n_cells == mesh.n_cells
     dm.release()
     assert dm.nbytes == 0
     with pytest.raises(AttributeError):
-        dm.not_an_array
+        _ = dm.not_an_array
 
 
 def test_gpu_operators_match_cpu(mesh):
@@ -64,7 +68,9 @@ def test_gpu_operators_match_cpu(mesh):
     # vector-valued field
     v = np.stack([x, 2 * x], axis=1)
     vb = np.stack([xb, 2 * xb], axis=1)
-    gv = ops.face_to_cell_sum(gpu, ops.interpolate_to_faces(gpu, cp.asarray(v), cp.asarray(vb)))
+    gv = ops.face_to_cell_sum(
+        gpu, ops.interpolate_to_faces(gpu, cp.asarray(v), cp.asarray(vb))
+    )
     assert gv.shape == (mesh.n_cells, 2)
 
 
@@ -80,18 +86,24 @@ def test_gpu_gradient_is_deterministic(mesh):
 def test_gpu_halo_exchange_threads(layers):
     gmesh = structured_box((9, 7, 5))
     ref = ops.gradient(
-        gmesh.to_device("numpy"), phi(gmesh.cell_centers), phi(gmesh.face_centers[gmesh.n_internal_faces :])
+        gmesh.to_device("numpy"),
+        phi(gmesh.cell_centers),
+        phi(gmesh.face_centers[gmesh.n_internal_faces :]),
     )
 
     def fn(c):
-        m = distribute_mesh(gmesh if c.rank == 0 else None, c, n_halo_layers=layers, method="rcb")
+        m = distribute_mesh(
+            gmesh if c.rank == 0 else None, c, n_halo_layers=layers, method="rcb"
+        )
         be = bind_device(c, 1)  # one physical GPU shared by all thread-ranks
         dm = m.to_device(be)
         f = cp.asarray(phi(m.cell_centers))
         f[m.n_owned_cells :] = cp.nan
         halo = HaloExchanger(m, c)
         halo.begin(f)
-        f[: m.partition.n_inner_cells].sum()  # work on inner cells while messages are in flight
+        f[
+            : m.partition.n_inner_cells
+        ].sum()  # work on inner cells while messages are in flight
         halo.end(f)
         assert isinstance(f, cp.ndarray)
         assert np.allclose(cp.asnumpy(f), phi(m.cell_centers))
@@ -99,7 +111,9 @@ def test_gpu_halo_exchange_threads(layers):
         v[m.n_owned_cells :] = 0
         halo.exchange(v)
         assert np.allclose(cp.asnumpy(v[:, 1]), -phi(m.cell_centers))
-        g = cp.asnumpy(ops.gradient(dm, f, cp.asarray(phi(m.face_centers[m.n_internal_faces :]))))
+        g = cp.asnumpy(
+            ops.gradient(dm, f, cp.asarray(phi(m.face_centers[m.n_internal_faces :])))
+        )
         n = m.n_owned_cells
         return np.abs(g[:n] - ref[m.partition.cell_gid[:n]]).max()
 
@@ -137,7 +151,10 @@ def test_real_mpi_gpu_four_ranks():
     driver = Path(__file__).with_name("mpi_driver.py")
     r = subprocess.run(
         [MPIEXEC, "-n", "4", sys.executable, str(driver), "--gpu"],
-        capture_output=True, text=True, timeout=300,
+        capture_output=True,
+        text=True,
+        timeout=300,
+        check=False,
     )
     assert r.returncode == 0, r.stdout + r.stderr
     assert r.stdout.count("RANK_OK") == 4 and r.stdout.count("GPU") >= 4

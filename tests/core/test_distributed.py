@@ -7,10 +7,19 @@ import numpy as np
 import pytest
 
 from fvm_mesh.core import (
-    check_decomposition, check_mesh, decompose, read_gmsh, run_ranks, structured_box,
+    check_decomposition,
+    check_mesh,
+    decompose,
+    read_gmsh,
+    run_ranks,
+    structured_box,
 )  # fmt: skip
 from fvm_mesh.core.distributed import (
-    CellChunk, chunk_from_mesh, distribute_chunks, distributed_sfc_partition, structured_box_chunk,
+    CellChunk,
+    chunk_from_mesh,
+    distribute_chunks,
+    distributed_sfc_partition,
+    structured_box_chunk,
 )
 
 from .conftest import gmsh_box_mesh
@@ -29,7 +38,13 @@ def global_parts(L, n_cells):
 
 def run_box(shape, P, layers=1, lengths=None, **kw):
     return run_ranks(
-        P, lambda c: distribute_chunks(structured_box_chunk(shape, c, lengths=lengths), c, n_halo_layers=layers, **kw)
+        P,
+        lambda c: distribute_chunks(
+            structured_box_chunk(shape, c, lengths=lengths),
+            c,
+            n_halo_layers=layers,
+            **kw,
+        ),
     )
 
 
@@ -38,25 +53,48 @@ def same_geometry_as_serial(L, gm, layers):
     ref = decompose(gm, global_parts(L, gm.n_cells), n_halo_layers=layers)
     for a, b in zip(L, ref):
         pa, pb = a.partition, b.partition
-        assert np.array_equal(pa.cell_gid[: pa.n_owned_cells][np.argsort(pa.cell_gid[: pa.n_owned_cells])], np.sort(pb.cell_gid[: pb.n_owned_cells]))
+        assert np.array_equal(
+            pa.cell_gid[: pa.n_owned_cells][
+                np.argsort(pa.cell_gid[: pa.n_owned_cells])
+            ],
+            np.sort(pb.cell_gid[: pb.n_owned_cells]),
+        )
         # same halo cells with the same layers and owners
-        ha, hb = np.argsort(pa.cell_gid[pa.n_owned_cells :]), np.argsort(pb.cell_gid[pb.n_owned_cells :])
-        assert np.array_equal(pa.cell_gid[pa.n_owned_cells :][ha], pb.cell_gid[pb.n_owned_cells :][hb])
+        ha, hb = (
+            np.argsort(pa.cell_gid[pa.n_owned_cells :]),
+            np.argsort(pb.cell_gid[pb.n_owned_cells :]),
+        )
+        assert np.array_equal(
+            pa.cell_gid[pa.n_owned_cells :][ha], pb.cell_gid[pb.n_owned_cells :][hb]
+        )
         assert np.array_equal(pa.halo_layer[ha], pb.halo_layer[hb])
         assert np.array_equal(pa.halo_owner[ha], pb.halo_owner[hb])
         assert list(pa.comm.neighbor_ranks) == list(pb.comm.neighbor_ranks)
-        assert (pa.n_inner_cells, pa.n_inner_faces) == (pb.n_inner_cells, pb.n_inner_faces)
+        assert (pa.n_inner_cells, pa.n_inner_faces) == (
+            pb.n_inner_cells,
+            pb.n_inner_faces,
+        )
         assert (a.n_faces, a.n_internal_faces) == (b.n_faces, b.n_internal_faces)
-        assert [(p.name, p.size) for p in a.patches] == [(p.name, p.size) for p in b.patches]
+        assert [(p.name, p.size) for p in a.patches] == [
+            (p.name, p.size) for p in b.patches
+        ]
         # per-cell geometry by gid
         ia, ib = np.argsort(pa.cell_gid), np.argsort(pb.cell_gid)
         assert np.allclose(a.cell_volumes[ia], b.cell_volumes[ib], rtol=1e-12, atol=0)
-        assert np.allclose(a.cell_centers[ia], b.cell_centers[ib], rtol=1e-12, atol=1e-13)
+        assert np.allclose(
+            a.cell_centers[ia], b.cell_centers[ib], rtol=1e-12, atol=1e-13
+        )
+
         # internal faces by (owner gid, neighbour gid): same area vector up to orientation
         def pair_key(m):
-            og, ng = m.partition.cell_gid[m.owner[: m.n_internal_faces]], m.partition.cell_gid[m.neighbour]
+            og, ng = (
+                m.partition.cell_gid[m.owner[: m.n_internal_faces]],
+                m.partition.cell_gid[m.neighbour],
+            )
             lo, hi = np.minimum(og, ng), np.maximum(og, ng)
-            return lo * gm.n_cells + hi, np.where((og > ng)[:, None], -1.0, 1.0) * m.face_sf[: m.n_internal_faces]
+            return lo * gm.n_cells + hi, np.where(
+                (og > ng)[:, None], -1.0, 1.0
+            ) * m.face_sf[: m.n_internal_faces]
 
         ka, sa = pair_key(a)
         kb, sb = pair_key(b)
@@ -78,7 +116,9 @@ def test_matches_serial_decomposition(shape, P, layers):
     assert rep.ok, rep
     same_geometry_as_serial(L, gm, layers)
     loads = np.bincount(global_parts(L, gm.n_cells))
-    assert loads.max() - loads.min() <= 1  # Morton bisection balances uniform meshes exactly
+    assert (
+        loads.max() - loads.min() <= 1
+    )  # Morton bisection balances uniform meshes exactly
 
 
 def test_interface_face_data_is_bit_identical_across_ranks():
@@ -88,15 +128,27 @@ def test_interface_face_data_is_bit_identical_across_ranks():
     seen = 0
     for a in L:
         pa = a.partition
-        for s, lo, hi in zip(pa.interface_ranks, pa.interface_offsets[:-1], pa.interface_offsets[1:]):
+        for s, lo, hi in zip(
+            pa.interface_ranks, pa.interface_offsets[:-1], pa.interface_offsets[1:]
+        ):
             b = by_rank[int(s)]
             j = int(np.nonzero(b.partition.interface_ranks == pa.rank)[0][0])
-            lo2, hi2 = b.partition.interface_offsets[j], b.partition.interface_offsets[j + 1]
+            lo2, hi2 = (
+                b.partition.interface_offsets[j],
+                b.partition.interface_offsets[j + 1],
+            )
             assert np.array_equal(pa.face_gid[lo:hi], b.partition.face_gid[lo2:hi2])
-            assert np.all(pa.face_gid[lo:hi] >= 0) and np.all(pa.face_gid[lo:hi] < n * n)
-            assert np.array_equal(a.face_sf[lo:hi], b.face_sf[lo2:hi2])  # exactly equal, not allclose
+            assert np.all(pa.face_gid[lo:hi] >= 0) and np.all(
+                pa.face_gid[lo:hi] < n * n
+            )
+            assert np.array_equal(
+                a.face_sf[lo:hi], b.face_sf[lo2:hi2]
+            )  # exactly equal, not allclose
             assert np.array_equal(a.face_centers[lo:hi], b.face_centers[lo2:hi2])
-            assert np.array_equal(a.nodes[a.face_nodes.indices[a.face_nodes.offsets[lo]]], b.nodes[b.face_nodes.indices[b.face_nodes.offsets[lo2]]])
+            assert np.array_equal(
+                a.nodes[a.face_nodes.indices[a.face_nodes.offsets[lo]]],
+                b.nodes[b.face_nodes.indices[b.face_nodes.offsets[lo2]]],
+            )
             seen += hi - lo
     assert seen > 0
 
@@ -112,11 +164,17 @@ def test_parallel_gradient_equals_serial(dims, P, layers):
     exchange(L, data)
     for m, d in zip(L, data):
         n = m.n_owned_cells
-        assert np.allclose(green_gauss(m, d, phi_n)[:n], ref[m.partition.cell_gid[:n]], atol=1e-12)
+        assert np.allclose(
+            green_gauss(m, d, phi_n)[:n], ref[m.partition.cell_gid[:n]], atol=1e-12
+        )
 
 
 def phi_n(x):
-    return phi(x) if x.shape[1] > 2 and np.ptp(x[:, 2]) > 0 else np.sin(x[:, 0]) + 0.3 * x[:, 1] ** 2
+    return (
+        phi(x)
+        if x.shape[1] > 2 and np.ptp(x[:, 2]) > 0
+        else np.sin(x[:, 0]) + 0.3 * x[:, 1] ** 2
+    )
 
 
 def test_tagged_boundary_faces_routed_from_arbitrary_ranks():
@@ -161,15 +219,17 @@ def test_unstructured_gmsh_meshes(tmp_path, kind, size):
     assert check_decomposition(L).ok
     same_geometry_as_serial(L, gm, 2)
     if gm.dim == 3:
-        f = lambda x: np.sin(x[:, 0]) + x[:, 1] * x[:, 2]  # noqa: E731
+        f = lambda x: np.sin(x[:, 0]) + x[:, 1] * x[:, 2]
     else:
-        f = lambda x: np.sin(x[:, 0]) + 0.5 * x[:, 1]  # noqa: E731
+        f = lambda x: np.sin(x[:, 0]) + 0.5 * x[:, 1]
     ref = green_gauss(gm, f(gm.cell_centers), f)
     data = [f(m.cell_centers) for m in L]
     exchange(L, data)
     for m, d in zip(L, data):
         n = m.n_owned_cells
-        assert np.allclose(green_gauss(m, d, f)[:n], ref[m.partition.cell_gid[:n]], atol=1e-10)
+        assert np.allclose(
+            green_gauss(m, d, f)[:n], ref[m.partition.cell_gid[:n]], atol=1e-10
+        )
 
 
 def test_weighted_partition_balances_the_load():
@@ -177,7 +237,12 @@ def test_weighted_partition_balances_the_load():
 
     def fn(c):
         ch = structured_box_chunk((24, 24), c)
-        centers = np.stack([ch.node_xyz[np.searchsorted(ch.node_gid, ch.cell_nodes[i])].mean(0) for i in range(len(ch.cell_nodes))])
+        centers = np.stack(
+            [
+                ch.node_xyz[np.searchsorted(ch.node_gid, ch.cell_nodes[i])].mean(0)
+                for i in range(len(ch.cell_nodes))
+            ]
+        )
         w = np.where(centers[:, 0] < 0.5, 4.0, 1.0)
         return centers, w, distributed_sfc_partition(centers, w, c)
 
@@ -195,7 +260,10 @@ def test_partitioner_is_balanced_for_any_rank_count(P):
     def fn(c):
         ch = structured_box_chunk(shape, c)
         cn = ch.cell_nodes
-        ctr = cn.reduce_sum(ch.node_xyz[np.searchsorted(ch.node_gid, cn.indices)]) / cn.counts[:, None]
+        ctr = (
+            cn.reduce_sum(ch.node_xyz[np.searchsorted(ch.node_gid, cn.indices)])
+            / cn.counts[:, None]
+        )
         return distributed_sfc_partition(ctr, None, c)
 
     parts = np.concatenate(run_ranks(P, fn))
@@ -226,7 +294,12 @@ def test_errors():
     with pytest.raises(ValueError, match="empty partitions"):
         run_ranks(8, lambda c: distribute_chunks(structured_box_chunk((2, 2), c), c))
     with pytest.raises(ValueError, match="n_halo_layers"):
-        run_ranks(2, lambda c: distribute_chunks(structured_box_chunk((4, 4), c), c, n_halo_layers=0))
+        run_ranks(
+            2,
+            lambda c: distribute_chunks(
+                structured_box_chunk((4, 4), c), c, n_halo_layers=0
+            ),
+        )
 
     def wrong_total(c):
         ch = structured_box_chunk((4, 4), c)
@@ -255,6 +328,12 @@ def test_single_rank_degenerates_to_plain_mesh():
 def test_real_mpi_distributed(tmp_path):
     pytest.importorskip("mpi4py")
     driver = Path(__file__).with_name("mpi_distributed_driver.py")
-    r = subprocess.run([MPIEXEC, "-n", "4", sys.executable, str(driver)], capture_output=True, text=True, timeout=300)
+    r = subprocess.run(
+        [MPIEXEC, "-n", "4", sys.executable, str(driver)],
+        capture_output=True,
+        text=True,
+        timeout=300,
+        check=False,
+    )
     assert r.returncode == 0, r.stdout + r.stderr
     assert r.stdout.count("DIST_RANK_OK") == 4

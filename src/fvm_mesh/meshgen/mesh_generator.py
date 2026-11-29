@@ -1,9 +1,9 @@
 import os
-from typing import List, Dict, Any
+from typing import Any
 
 import gmsh
-import numpy as np
 import matplotlib.pyplot as plt
+import numpy as np
 
 from ..common.utility import plot_mesh
 
@@ -36,7 +36,7 @@ class MeshGenerator:
 
     def generate(
         self,
-        mesh_params: Dict[int, Dict[str, Any]],
+        mesh_params: dict[int, dict[str, Any]],
         filename: str = "mesh.msh",
         show_nodes: bool = False,
         show_cells: bool = False,
@@ -64,7 +64,7 @@ class MeshGenerator:
             show_cells=show_cells,
         )
 
-    def _apply_mesh_parameters(self, surface_tag: int, params: Dict[str, Any]):
+    def _apply_mesh_parameters(self, surface_tag: int, params: dict[str, Any]):
         """Applies mesh parameters to a given surface."""
         mesh_type = params.get("mesh_type", "tri")
         if mesh_type not in ["structured", "tri", "quads"]:
@@ -171,7 +171,7 @@ class MeshGenerator:
             show_nodes (bool, optional): Whether to show node labels. Defaults to False.
             show_cells (bool, optional): Whether to show cell labels. Defaults to False.
         """
-        fig, ax = plt.subplots(figsize=(12, 10))
+        _fig, ax = plt.subplots(figsize=(12, 10))
 
         node_tags, node_coords, _ = gmsh.model.mesh.getNodes()
         nodes = np.array(node_coords).reshape(-1, 3)
@@ -187,7 +187,7 @@ class MeshGenerator:
         plt.close()
         print(f"Mesh plot saved to: {plot_file}")
 
-    def _get_cells(self, node_map: Dict[int, int]) -> List[List[int]]:
+    def _get_cells(self, node_map: dict[int, int]) -> list[list[int]]:
         """Extracts cell connectivity from the gmsh model."""
         cells = []
         for surface_tag in self.surface_tags:

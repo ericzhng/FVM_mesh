@@ -1,9 +1,8 @@
 import os
-from typing import List, Tuple
 
 import gmsh
-import numpy as np
 import matplotlib.pyplot as plt
+import numpy as np
 from scipy.spatial import ConvexHull
 
 
@@ -27,7 +26,7 @@ class Geometry:
         """
         self.name = name or "Default Geometry"
 
-    def get_bounding_box(self) -> Tuple[float, float, float, float]:
+    def get_bounding_box(self) -> tuple[float, float, float, float]:
         """
         Computes the bounding box of the entire geometry.
 
@@ -87,7 +86,7 @@ class Geometry:
 
     def polygon(
         self,
-        points: List[Tuple[float, float]],
+        points: list[tuple[float, float]],
         convex_hull: bool = False,
         mesh_size: float = 0.1,
     ) -> int:
@@ -201,9 +200,9 @@ class Geometry:
 
     def triangle(
         self,
-        p1: Tuple[float, float],
-        p2: Tuple[float, float],
-        p3: Tuple[float, float],
+        p1: tuple[float, float],
+        p2: tuple[float, float],
+        p3: tuple[float, float],
         mesh_size: float = 0.1,
     ) -> int:
         """

@@ -1,10 +1,10 @@
-import os
-from typing import List
-import unittest
-import numpy as np
 import copy
+import os
+import unittest
 
-from fvm_mesh.polymesh import LocalMesh, PolyMesh, MeshPartitionManager
+import numpy as np
+
+from fvm_mesh.polymesh import LocalMesh, MeshPartitionManager, PolyMesh
 from fvm_mesh.polymesh.partition import partition_mesh
 
 

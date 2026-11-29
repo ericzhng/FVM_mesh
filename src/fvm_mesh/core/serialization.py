@@ -69,7 +69,14 @@ def save_mesh(mesh: Mesh, path: str | Path, compress: bool = True) -> None:
     if p is not None:
         d.update(
             part_scalars=np.array(
-                [p.rank, p.n_ranks, p.n_global_cells, p.n_owned_cells, p.n_inner_cells, p.n_inner_faces],
+                [
+                    p.rank,
+                    p.n_ranks,
+                    p.n_global_cells,
+                    p.n_owned_cells,
+                    p.n_inner_cells,
+                    p.n_inner_faces,
+                ],
                 dtype=np.int64,
             ),
             part_cell_gid=p.cell_gid,

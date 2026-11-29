@@ -1,5 +1,6 @@
-import unittest
 import os
+import unittest
+
 import numpy as np
 
 from fvm_mesh.polymesh.poly_mesh import PolyMesh
@@ -116,7 +117,6 @@ if __name__ == "__main__":
 
 class TestLegacyBridge(unittest.TestCase):
     def test_to_mesh_matches_legacy_geometry(self):
-        import numpy as np
 
         from fvm_mesh.core import check_mesh
 

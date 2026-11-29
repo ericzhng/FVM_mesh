@@ -29,7 +29,6 @@ Functions:
 import numpy as np
 from scipy.sparse import csr_matrix
 from scipy.sparse.csgraph import reverse_cuthill_mckee
-from typing import TYPE_CHECKING
 
 from .poly_mesh import PolyMesh
 
@@ -224,8 +223,8 @@ class _SpectralStrategy(_CellReorderStrategy):
     """
 
     def get_order(self, mesh: PolyMesh) -> np.ndarray:
-        from scipy.sparse.linalg import eigsh
         from scipy.sparse import csgraph
+        from scipy.sparse.linalg import eigsh
 
         adj_matrix = _get_adjacency(mesh)
         laplacian = csgraph.laplacian(adj_matrix, normed=False)
@@ -331,7 +330,7 @@ def renumber_cells(mesh: PolyMesh, strategy: str = "rcm") -> None:
         mesh.cell_element_types = mesh.cell_element_types[new_order]
 
     if hasattr(mesh, "l2g_cells"):
-        setattr(mesh, "l2g_cells", getattr(mesh, "l2g_cells")[new_order])
+        mesh.l2g_cells = mesh.l2g_cells[new_order]
 
     mesh.cell_neighbors = np.array([])
     mesh._is_analyzed = False
@@ -385,7 +384,7 @@ def renumber_nodes(mesh: PolyMesh, strategy: str = "rcm") -> None:
         list(remap[np.array(c, dtype=int)]) for c in mesh.cell_node_connectivity
     ]
     if hasattr(mesh, "l2g_nodes"):
-        setattr(mesh, "l2g_nodes", getattr(mesh, "l2g_nodes")[new_order])
+        mesh.l2g_nodes = mesh.l2g_nodes[new_order]
 
     mesh.cell_neighbors = np.array([])
     mesh.cell_centroids = np.array([])

@@ -26,12 +26,20 @@ Extras: `gmsh`, `metis`, `viz`, `mpi`, `legacy`, `test`. Python >= 3.10.
 ## Quick start
 
 ```python
-from fvm_mesh import structured_box, read_gmsh, partition_mesh, decompose, check_mesh, save_mesh
+from fvm_mesh import (
+    structured_box,
+    read_gmsh,
+    partition_mesh,
+    decompose,
+    check_mesh,
+    save_mesh,
+)
 
-mesh = read_gmsh("case.msh")                 # or structured_box((64, 64, 32), lengths=(2, 1, 1))
-print(mesh.summary()); assert check_mesh(mesh).ok
+mesh = read_gmsh("case.msh")  # or structured_box((64, 64, 32), lengths=(2, 1, 1))
+print(mesh.summary())
+assert check_mesh(mesh).ok
 
-parts = partition_mesh(mesh, 8, method="auto")   # metis if installed, else rcb
+parts = partition_mesh(mesh, 8, method="auto")  # metis if installed, else rcb
 locals_ = decompose(mesh, parts, n_halo_layers=2)  # one Mesh per rank
 for m in locals_:
     save_mesh(m, f"case.rank{m.partition.rank}.npz")
@@ -46,9 +54,11 @@ slice of the cells* and ends with its local mesh (owned cells + halo), so no ran
 from fvm_mesh import MpiComm, structured_box_chunk, distribute_chunks, CellChunk
 
 comm = MpiComm()
-chunk = structured_box_chunk((400, 400, 400), comm)       # this rank's slab, generated analytically
+chunk = structured_box_chunk(
+    (400, 400, 400), comm
+)  # this rank's slab, generated analytically
 # or build a CellChunk from your own reader: global cell/node ids, connectivity, coordinates, tagged faces
-mesh = distribute_chunks(chunk, comm, n_halo_layers=2)    # collective; one part per rank
+mesh = distribute_chunks(chunk, comm, n_halo_layers=2)  # collective; one part per rank
 ```
 
 Partitioning is a distributed Morton-curve bisection (a few dozen small allreduces; balanced up to key ties,
@@ -64,11 +74,15 @@ Limits: no periodic meshes, no `halo_type="node"`, input chunks must carry globa
 ```python
 from fvm_mesh import ParallelVtkWriter, write_fields, read_fields
 
-out = ParallelVtkWriter(mesh, comm, "results", "case")   # every rank calls write(); open results/case.pvd
-out.write(t, {"p": p, "U": U})                           # owned cells only; adds `rank` and `global_cell_id`
+out = ParallelVtkWriter(
+    mesh, comm, "results", "case"
+)  # every rank calls write(); open results/case.pvd
+out.write(t, {"p": p, "U": U})  # owned cells only; adds `rank` and `global_cell_id`
 
-write_fields("ck.h5", mesh, comm, {"p": p, "U": U}, step=k, time=t)   # needs h5py
-fields, t = read_fields("ck.h5", mesh)                   # any decomposition: restart on a different rank count
+write_fields("ck.h5", mesh, comm, {"p": p, "U": U}, step=k, time=t)  # needs h5py
+fields, t = read_fields(
+    "ck.h5", mesh
+)  # any decomposition: restart on a different rank count
 ```
 
 VTK files are written by pure Python (no VTK needed): one `.vtu` per rank and step, a `.pvtu` master, a `.pvd`
@@ -80,9 +94,12 @@ per-step output.
 
 ```python
 from fvm_mesh import structured_box, make_periodic
+
 mesh = structured_box((64, 32, 32), lengths=(4, 2, 2), periodic=(True, False, True))
 # any mesh with matching patches (node/face-matched, e.g. gmsh setPeriodic):
-mesh = make_periodic(read_gmsh("channel.msh"), [("inlet", "outlet")])   # offset inferred, or pass it
+mesh = make_periodic(
+    read_gmsh("channel.msh"), [("inlet", "outlet")]
+)  # offset inferred, or pass it
 ```
 
 Each matched pair of boundary faces is merged into one *internal* face between the two cells, so cell
@@ -95,17 +112,25 @@ periodicity only, `halo_type="node"` does not cross periodic faces, and a period
 ### Running in parallel
 
 ```python
-from fvm_mesh import MpiComm, HaloExchanger, distribute_mesh, load_rank_mesh, global_sum_owned
+from fvm_mesh import (
+    MpiComm,
+    HaloExchanger,
+    distribute_mesh,
+    load_rank_mesh,
+    global_sum_owned,
+)
 
-comm = MpiComm()                                    # mpiexec -n 8 python run.py
-mesh = distribute_mesh(read_gmsh("case.msh") if comm.rank == 0 else None, comm, n_halo_layers=2)
+comm = MpiComm()  # mpiexec -n 8 python run.py
+mesh = distribute_mesh(
+    read_gmsh("case.msh") if comm.rank == 0 else None, comm, n_halo_layers=2
+)
 #  ...or, for big cases, write once with save_decomposition(...) and on every rank:
 # mesh = load_rank_mesh("case", comm)               # reads only case.rank<k>.npz
 
-halo = HaloExchanger(mesh, comm)                    # persistent buffers, non-blocking messages
-halo.begin(phi)                                     # post sends/receives
-residual_inner = ...                                # work on cells < mesh.partition.n_inner_cells
-halo.end(phi)                                       # halo rows of phi are now up to date
+halo = HaloExchanger(mesh, comm)  # persistent buffers, non-blocking messages
+halo.begin(phi)  # post sends/receives
+residual_inner = ...  # work on cells < mesh.partition.n_inner_cells
+halo.end(phi)  # halo rows of phi are now up to date
 total_volume = global_sum_owned(mesh, comm, mesh.cell_volumes)
 ```
 
@@ -121,12 +146,15 @@ import cupy as cp
 from fvm_mesh import bind_device, HaloExchanger
 from fvm_mesh.core import ops
 
-be = bind_device(comm)               # one GPU per rank: node-local rank % n_gpus
-dm = mesh.to_device(be)              # lazy: arrays are uploaded on first use (int32 indices, float64)
+be = bind_device(comm)  # one GPU per rank: node-local rank % n_gpus
+dm = mesh.to_device(
+    be
+)  # lazy: arrays are uploaded on first use (int32 indices, float64)
 phi = cp.asarray(phi_host)
-halo = HaloExchanger(mesh, comm)     # same class; packs/unpacks on the GPU
-halo.begin(phi); halo.end(phi)       # staged via pinned host buffers; cuda_aware=True for CUDA-aware MPI
-grad = ops.gradient(dm, phi, phi_boundary)   # deterministic SpMV-based Green-Gauss
+halo = HaloExchanger(mesh, comm)  # same class; packs/unpacks on the GPU
+halo.begin(phi)
+halo.end(phi)  # staged via pinned host buffers; cuda_aware=True for CUDA-aware MPI
+grad = ops.gradient(dm, phi, phi_boundary)  # deterministic SpMV-based Green-Gauss
 ```
 
 `dm.face_to_cell` is a sparse signed face-to-cell operator (no atomics), `dm.cell_faces` etc. are

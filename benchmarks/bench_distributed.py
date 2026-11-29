@@ -5,6 +5,7 @@
 
 Prints wall time and the peak memory of the largest rank (psutil needed for memory figures).
 """
+
 import sys
 import time
 from pathlib import Path
@@ -35,7 +36,9 @@ if serial:
     gm = structured_box(shape)
     parts = partition_mesh(gm, 4, "morton")
     locs = decompose(gm, parts, n_halo_layers=1)
-    print(f"serial: {gm.n_cells} cells -> 4 local meshes in {time.perf_counter() - t:.1f} s, peak memory {peak_mb():.0f} MB")
+    print(
+        f"serial: {gm.n_cells} cells -> 4 local meshes in {time.perf_counter() - t:.1f} s, peak memory {peak_mb():.0f} MB"
+    )
 else:
     comm = MpiComm()
     t = time.perf_counter()
@@ -45,5 +48,7 @@ else:
     total = comm.allreduce(m.n_owned_cells)
     worst_t, worst_mem = comm.allreduce(dt, "max"), comm.allreduce(peak_mb(), "max")
     if comm.rank == 0:
-        print(f"distributed: {total} cells on {comm.size} ranks in {worst_t:.1f} s, peak memory of the largest rank {worst_mem:.0f} MB, "
-              f"owned {m.n_owned_cells} halo {m.n_halo_cells}, check_mesh ok={ok}")
+        print(
+            f"distributed: {total} cells on {comm.size} ranks in {worst_t:.1f} s, peak memory of the largest rank {worst_mem:.0f} MB, "
+            f"owned {m.n_owned_cells} halo {m.n_halo_cells}, check_mesh ok={ok}"
+        )

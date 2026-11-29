@@ -9,12 +9,13 @@ from fvm_mesh.polymesh.poly_mesh import PolyMesh
 
 
 class TestPartitionMesh(unittest.TestCase):
-
     def setUp(self):
         self.tmp_path = "results/partition"
         os.makedirs(self.tmp_path, exist_ok=True)
 
-    @unittest.skipIf(importlib.util.find_spec("pymetis") is None, "pymetis not installed")
+    @unittest.skipIf(
+        importlib.util.find_spec("pymetis") is None, "pymetis not installed"
+    )
     def test_metis_partitioning(self):
         """Test METIS partitioning."""
         mesh = PolyMesh.create_structured_quad_mesh(15, 15)

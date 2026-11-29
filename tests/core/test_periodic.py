@@ -2,8 +2,16 @@ import numpy as np
 import pytest
 
 from fvm_mesh.core import (
-    check_decomposition, check_mesh, decompose, load_mesh, make_periodic, ops, partition_mesh,
-    read_gmsh, save_mesh, structured_box,
+    check_decomposition,
+    check_mesh,
+    decompose,
+    load_mesh,
+    make_periodic,
+    ops,
+    partition_mesh,
+    read_gmsh,
+    save_mesh,
+    structured_box,
 )  # fmt: skip
 
 from .conftest import gmsh_box_mesh
@@ -39,14 +47,21 @@ def test_periodic_geometry_uses_images():
     ni = m.n_internal_faces
     # all internal faces connect neighbouring cells: |d| equals the cell spacing, never L
     xfaces = np.abs(m.face_normals[:ni, 0]) > 0.5
-    assert np.allclose(np.linalg.norm(m.face_d[:ni][xfaces], axis=1), h)  # includes the wrap faces
+    assert np.allclose(
+        np.linalg.norm(m.face_d[:ni][xfaces], axis=1), h
+    )  # includes the wrap faces
     assert np.allclose(np.linalg.norm(m.face_d[:ni][~xfaces], axis=1), 1.0 / 4)
     assert np.allclose(m.face_weights[:ni], 0.5)
     assert np.allclose(m.face_non_orthogonality[:ni], 0.0, atol=1e-6)
     wrap = m.periodic_faces
-    assert np.allclose(np.abs(m.face_shift[wrap, 0]), L) and np.allclose(m.face_shift[wrap, 1:], 0)
+    assert np.allclose(np.abs(m.face_shift[wrap, 0]), L) and np.allclose(
+        m.face_shift[wrap, 1:], 0
+    )
     # wrap faces sit on a domain boundary plane (x = 0 or x = L)
-    assert np.all(np.isclose(m.face_centers[wrap, 0], 0.0) | np.isclose(m.face_centers[wrap, 0], L))
+    assert np.all(
+        np.isclose(m.face_centers[wrap, 0], 0.0)
+        | np.isclose(m.face_centers[wrap, 0], L)
+    )
 
 
 def test_periodic_gradient_converges_second_order():
@@ -62,7 +77,9 @@ def test_periodic_gradient_converges_second_order():
         return np.abs(g[:, 0] - exact).max()
 
     e1, e2, e3 = err(16), err(32), err(64)
-    assert e1 / e2 > 3.7 and e2 / e3 > 3.9  # second order, including the wrap-around cells
+    assert (
+        e1 / e2 > 3.7 and e2 / e3 > 3.9
+    )  # second order, including the wrap-around cells
 
 
 def periodic_phi(x):
@@ -86,7 +103,9 @@ def test_parallel_periodic_matches_serial(dims):
             n = x.n_owned_cells
             g = green_gauss(x, d, periodic_phi)[:n]
             assert np.allclose(g, ref[x.partition.cell_gid[:n]], atol=1e-12)
-            assert x.face_shift is not None and x.face_shift.shape[0] == x.n_internal_faces
+            assert (
+                x.face_shift is not None and x.face_shift.shape[0] == x.n_internal_faces
+            )
 
 
 def test_periodic_partial_direction_with_walls_in_parallel():
@@ -163,4 +182,6 @@ def test_gmsh_periodic_triangles(tmp_path):
     exchange(L, data)
     for x, d in zip(L, data):
         n = x.n_owned_cells
-        assert np.allclose(green_gauss(x, d, f)[:n], ref[x.partition.cell_gid[:n]], atol=1e-11)
+        assert np.allclose(
+            green_gauss(x, d, f)[:n], ref[x.partition.cell_gid[:n]], atol=1e-11
+        )

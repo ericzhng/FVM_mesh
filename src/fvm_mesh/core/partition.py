@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import warnings
-from typing import Optional
 
 import numpy as np
 from scipy.sparse import coo_matrix, csr_matrix
@@ -26,7 +25,7 @@ def partition_mesh(
     mesh: Mesh,
     n_parts: int,
     method: str = "auto",
-    cell_weights: Optional[np.ndarray] = None,
+    cell_weights: np.ndarray | None = None,
 ) -> np.ndarray:
     """Assign every cell to one of ``n_parts`` parts.
 
@@ -67,24 +66,32 @@ def partition_mesh(
     return parts.astype(np.int32)
 
 
-def _metis(mesh: Mesh, n_parts: int, w: Optional[np.ndarray]) -> np.ndarray:
+def _metis(mesh: Mesh, n_parts: int, w: np.ndarray | None) -> np.ndarray:
     return metis_graph(cell_adjacency(mesh), n_parts, w)
 
 
-def metis_graph(adj: csr_matrix, n_parts: int, w: Optional[np.ndarray] = None) -> np.ndarray:
+def metis_graph(
+    adj: csr_matrix, n_parts: int, w: np.ndarray | None = None
+) -> np.ndarray:
     """Partition a symmetric adjacency matrix with METIS; ``w`` are vertex weights."""
     try:
         import pymetis
     except ImportError as exc:
-        raise ImportError("method='metis' requires pymetis (pip install pymetis)") from exc
-    vw = None if w is None else np.maximum(1, np.round(w / w.min() * 100)).astype(np.int64).tolist()
+        raise ImportError(
+            "method='metis' requires pymetis (pip install pymetis)"
+        ) from exc
+    vw = (
+        None
+        if w is None
+        else np.maximum(1, np.round(w / w.min() * 100)).astype(np.int64).tolist()
+    )
     _, parts = pymetis.part_graph(
         n_parts, xadj=adj.indptr.tolist(), adjncy=adj.indices.tolist(), vweights=vw
     )
     return np.asarray(parts)
 
 
-def rcb(centers: np.ndarray, n_parts: int, w: Optional[np.ndarray]) -> np.ndarray:
+def rcb(centers: np.ndarray, n_parts: int, w: np.ndarray | None) -> np.ndarray:
     """Weighted recursive coordinate bisection for any ``n_parts``."""
     n = centers.shape[0]
     w = np.ones(n) if w is None else w
@@ -126,28 +133,40 @@ def morton_codes(centers: np.ndarray, lo: np.ndarray, hi: np.ndarray) -> np.ndar
         x = (x | (x << np.uint64(2))) & np.uint64(0x1249249249249249)
         return x
 
-    return spread(q[:, 0]) | (spread(q[:, 1]) << np.uint64(1)) | (spread(q[:, 2]) << np.uint64(2))
+    return (
+        spread(q[:, 0])
+        | (spread(q[:, 1]) << np.uint64(1))
+        | (spread(q[:, 2]) << np.uint64(2))
+    )
 
 
-def morton(centers: np.ndarray, n_parts: int, w: Optional[np.ndarray]) -> np.ndarray:
+def morton(centers: np.ndarray, n_parts: int, w: np.ndarray | None) -> np.ndarray:
     n = centers.shape[0]
     code = morton_codes(centers, centers.min(axis=0), centers.max(axis=0))
     order = np.argsort(code, kind="stable")
     cum = np.cumsum(np.ones(n) if w is None else w[order])
-    part_sorted = np.minimum((cum - 1e-12) / cum[-1] * n_parts, n_parts - 1).astype(np.int64)
+    part_sorted = np.minimum((cum - 1e-12) / cum[-1] * n_parts, n_parts - 1).astype(
+        np.int64
+    )
     parts = np.empty(n, dtype=np.int64)
     parts[order] = part_sorted
     return parts
 
 
-def partition_summary(parts: np.ndarray, mesh: Optional[Mesh] = None) -> str:
+def partition_summary(parts: np.ndarray, mesh: Mesh | None = None) -> str:
     """Human-readable load-balance (and, with ``mesh``, edge-cut) summary."""
     n_parts = int(parts.max()) + 1
     counts = np.bincount(parts, minlength=n_parts)
-    out = [f"{n_parts} parts, cells/part min {counts.min()} max {counts.max()}, "
-           f"imbalance {counts.max() / counts.mean():.3f}"]
+    out = [
+        (
+            f"{n_parts} parts, cells/part min {counts.min()} max {counts.max()}, "
+            f"imbalance {counts.max() / counts.mean():.3f}"
+        )
+    ]
     if mesh is not None:
         o = parts[mesh.owner[: mesh.n_internal_faces]]
         n = parts[mesh.neighbour]
-        out.append(f"cut faces {int(np.count_nonzero(o != n))} of {mesh.n_internal_faces}")
+        out.append(
+            f"cut faces {int(np.count_nonzero(o != n))} of {mesh.n_internal_faces}"
+        )
     return "; ".join(out)

@@ -1,7 +1,15 @@
 import numpy as np
 import pytest
 
-from fvm_mesh.core import decompose, list_steps, partition_mesh, read_fields, run_ranks, structured_box, write_fields
+from fvm_mesh.core import (
+    decompose,
+    list_steps,
+    partition_mesh,
+    read_fields,
+    run_ranks,
+    structured_box,
+    write_fields,
+)
 from fvm_mesh.core.comm import SerialComm, distribute_mesh
 
 h5py = pytest.importorskip("h5py")
@@ -14,12 +22,23 @@ def phi(x):
 def test_hdf5_restart_on_a_different_decomposition(tmp_path):
     gm = structured_box((10, 8, 6))
     f = tmp_path / "ck.h5"
-    vec = lambda x: np.stack([phi(x), 2 * phi(x), -phi(x)], axis=1)  # noqa: E731
+    vec = lambda x: np.stack([phi(x), 2 * phi(x), -phi(x)], axis=1)
 
     def writer(c):
         m = distribute_mesh(gm if c.rank == 0 else None, c, method="morton")
         for step, t in ((0, 0.0), (5, 0.25)):
-            write_fields(f, m, c, {"p": phi(m.cell_centers) + step, "U": vec(m.cell_centers), "i": m.partition.cell_gid.astype(np.int32)}, step=step, time=t)
+            write_fields(
+                f,
+                m,
+                c,
+                {
+                    "p": phi(m.cell_centers) + step,
+                    "U": vec(m.cell_centers),
+                    "i": m.partition.cell_gid.astype(np.int32),
+                },
+                step=step,
+                time=t,
+            )
 
     run_ranks(4, writer)
     assert list_steps(f) == [(0, 0.0), (5, 0.25)]
@@ -31,7 +50,11 @@ def test_hdf5_restart_on_a_different_decomposition(tmp_path):
     assert np.allclose(fields["U"], vec(gm.cell_centers))
     assert np.array_equal(fields["i"], np.arange(gm.n_cells))
     first, t0 = read_fields(f, gm, names=["p"], step=0)
-    assert t0 == 0.0 and list(first) == ["p"] and np.allclose(first["p"], phi(gm.cell_centers))
+    assert (
+        t0 == 0.0
+        and list(first) == ["p"]
+        and np.allclose(first["p"], phi(gm.cell_centers))
+    )
 
     # restart on 3 ranks with 2 halo layers: halo cells are filled too, no exchange needed
     for x in decompose(gm, partition_mesh(gm, 3, "rcb"), n_halo_layers=2):
@@ -45,7 +68,9 @@ def test_hdf5_rewrite_step_and_errors(tmp_path):
     f = tmp_path / "a.h5"
     s = SerialComm()
     write_fields(f, m, s, {"p": np.ones(16)}, step=1, time=1.0)
-    write_fields(f, m, s, {"q": np.full(16, 2.0)}, step=1, time=2.0)  # replaces the step
+    write_fields(
+        f, m, s, {"q": np.full(16, 2.0)}, step=1, time=2.0
+    )  # replaces the step
     fields, t = read_fields(f, m, step=1)
     assert list(fields) == ["q"] and t == 2.0
     with pytest.raises(KeyError):
@@ -76,5 +101,3 @@ def test_hdf5_inconsistent_fields_across_ranks_fail(tmp_path):
 
     with pytest.raises(ValueError, match="differ from rank 0"):
         run_ranks(3, fn)
-
-

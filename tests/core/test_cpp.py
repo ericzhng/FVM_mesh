@@ -1,4 +1,5 @@
 """Cross-language check: Python writes meshes, the C++ header reads them and re-derives values."""
+
 import shutil
 import subprocess
 import sys
@@ -25,7 +26,7 @@ def _compile(tmp_path_factory, name, extra):
            str(ROOT / "tests" / "test_reader.cpp"), "-o", str(out), *extra]  # fmt: skip
     if sys.platform == "win32":
         cmd.insert(1, "-static")  # no dependency on the mingw runtime DLLs
-    r = subprocess.run(cmd, capture_output=True, text=True)
+    r = subprocess.run(cmd, capture_output=True, text=True, check=False)
     return out if r.returncode == 0 else (None, r.stderr)
 
 
@@ -56,7 +57,9 @@ def expected(m):
         "sum_face_node_ids": float(m.face_nodes.indices.astype(np.int64).sum()),
         "n_patches": len(m.patches),
     }  # fmt: skip
-    v["sum_abs_shift"] = 0.0 if m.face_shift is None else float(np.abs(m.face_shift).sum())
+    v["sum_abs_shift"] = (
+        0.0 if m.face_shift is None else float(np.abs(m.face_shift).sum())
+    )
     v["n_periodic_pairs"] = len(m.periodic)
     v["n_periodic_faces"] = sum(q.n_faces for q in m.periodic)
     v["sum_abs_offset"] = sum(abs(x) for q in m.periodic for x in q.offset)
@@ -82,7 +85,9 @@ def run(exe, mesh, tmp_path, compress):
     save_mesh(mesh, f, compress=compress)
     e = tmp_path / "e.txt"
     e.write_text("\n".join(f"{k} {float(x)!r}" for k, x in expected(mesh).items()))
-    return subprocess.run([str(exe), str(f), str(e)], capture_output=True, text=True)
+    return subprocess.run(
+        [str(exe), str(f), str(e)], capture_output=True, text=True, check=False
+    )
 
 
 @pytest.mark.parametrize("dims", [(5, 4), (3, 3, 3)])
@@ -125,16 +130,31 @@ def test_unstructured_zones_and_patches(plain_exe, tmp_path):
 def test_corrupt_and_missing_files(plain_exe, tmp_path):
     (tmp_path / "bad.npz").write_bytes(b"not a zip at all, definitely not")
     (tmp_path / "e.txt").write_text("dim 2")
-    r = subprocess.run([str(plain_exe), str(tmp_path / "bad.npz"), str(tmp_path / "e.txt")], capture_output=True, text=True)
+    r = subprocess.run(
+        [str(plain_exe), str(tmp_path / "bad.npz"), str(tmp_path / "e.txt")],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
     assert r.returncode == 1 and "zip" in r.stderr
-    r = subprocess.run([str(plain_exe), str(tmp_path / "nope.npz"), str(tmp_path / "e.txt")], capture_output=True, text=True)
+    r = subprocess.run(
+        [str(plain_exe), str(tmp_path / "nope.npz"), str(tmp_path / "e.txt")],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
     assert r.returncode == 1 and "cannot open" in r.stderr
     # truncated archive
     good = tmp_path / "g.npz"
     save_mesh(structured_box((3, 3)), good, compress=False)
     data = good.read_bytes()
     (tmp_path / "cut.npz").write_bytes(data[: len(data) // 2])
-    r = subprocess.run([str(plain_exe), str(tmp_path / "cut.npz"), str(tmp_path / "e.txt")], capture_output=True, text=True)
+    r = subprocess.run(
+        [str(plain_exe), str(tmp_path / "cut.npz"), str(tmp_path / "e.txt")],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
     assert r.returncode == 1
 
 
@@ -143,13 +163,29 @@ def _mpi_cxx_command(out):
     import os
 
     src = str(ROOT / "examples" / "halo_mpi.cpp")
-    common = ["-std=c++17", "-O1", "-Wall", "-Wextra", f"-I{ROOT / 'include'}", src, "-o", str(out)]
+    common = [
+        "-std=c++17",
+        "-O1",
+        "-Wall",
+        "-Wextra",
+        f"-I{ROOT / 'include'}",
+        src,
+        "-o",
+        str(out),
+    ]
     mpicxx = shutil.which("mpicxx") or shutil.which("mpic++")
     if mpicxx:
         return [mpicxx, *common]
     inc, lib = os.environ.get("MSMPI_INC"), os.environ.get("MSMPI_LIB64")
     if CXX and inc and lib and (Path(lib) / "msmpi.lib").exists():
-        return [CXX, *common, f"-I{inc}", str(Path(lib) / "msmpi.lib"), "-static-libgcc", "-static-libstdc++"]
+        return [
+            CXX,
+            *common,
+            f"-I{inc}",
+            str(Path(lib) / "msmpi.lib"),
+            "-static-libgcc",
+            "-static-libstdc++",
+        ]
     return None
 
 
@@ -159,14 +195,24 @@ def test_cpp_ranks_exchange_halos_from_python_files(tmp_path):
     cmd = _mpi_cxx_command(exe)
     if cmd is None:
         pytest.skip("no MPI C++ compiler (mpicxx or MS-MPI SDK)")
-    r = subprocess.run(cmd, capture_output=True, text=True)
+    r = subprocess.run(cmd, capture_output=True, text=True, check=False)
     assert r.returncode == 0, r.stderr
 
     from fvm_mesh.core import save_decomposition
 
     m = structured_box((12, 9, 6), lengths=(2, 1, 1))
-    save_decomposition(decompose(m, partition_mesh(m, 4, "rcb"), n_halo_layers=2), str(tmp_path / "case"), compress=False)
-    r = subprocess.run([MPIEXEC, "-n", "4", str(exe), str(tmp_path / "case")], capture_output=True, text=True, timeout=120)
+    save_decomposition(
+        decompose(m, partition_mesh(m, 4, "rcb"), n_halo_layers=2),
+        str(tmp_path / "case"),
+        compress=False,
+    )
+    r = subprocess.run(
+        [MPIEXEC, "-n", "4", str(exe), str(tmp_path / "case")],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
     assert r.returncode == 0, r.stdout + r.stderr
     assert r.stdout.count("CPP_RANK_OK") == 4 and "total_volume=2" in r.stdout
 
@@ -190,5 +236,7 @@ def test_reader_survives_corrupted_files(plain_exe, tmp_path):
                 b[rng.randrange(len(b))] = rng.randrange(256)
         (tmp_path / "f.npz").write_bytes(bytes(b))
         r = subprocess.run([str(plain_exe), str(tmp_path / "f.npz"), str(tmp_path / "e.txt")],
-                           capture_output=True, text=True, errors="replace", timeout=30)  # fmt: skip
-        assert r.returncode in (0, 1), f"crash (rc={r.returncode}) on corrupted file #{i}"
+                           capture_output=True, text=True, errors="replace", timeout=30, check=False)  # fmt: skip
+        assert r.returncode in (0, 1), (
+            f"crash (rc={r.returncode}) on corrupted file #{i}"
+        )

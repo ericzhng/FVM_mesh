@@ -19,13 +19,18 @@ import operator
 import pickle
 import queue
 import threading
-from typing import Any, Callable, List, Optional, Protocol, Sequence
+from collections.abc import Callable, Sequence
+from typing import Any, Protocol
 
 import numpy as np
 
 from .mesh import Mesh
 
-_OPS = {"sum": operator.add, "max": np.maximum, "min": np.minimum}  # element-wise on arrays
+_OPS = {
+    "sum": operator.add,
+    "max": np.maximum,
+    "min": np.minimum,
+}  # element-wise on arrays
 
 
 class Request(Protocol):
@@ -42,10 +47,10 @@ class Communicator(Protocol):
     def barrier(self) -> None: ...
     def node_rank(self) -> int: ...
     def bcast(self, obj: Any, root: int = 0) -> Any: ...
-    def scatter(self, objs: Optional[Sequence[Any]], root: int = 0) -> Any: ...
-    def gather(self, obj: Any, root: int = 0) -> Optional[List[Any]]: ...
-    def allgather(self, obj: Any) -> List[Any]: ...
-    def alltoall(self, objs: Sequence[Any]) -> List[Any]: ...
+    def scatter(self, objs: Sequence[Any] | None, root: int = 0) -> Any: ...
+    def gather(self, obj: Any, root: int = 0) -> list[Any] | None: ...
+    def allgather(self, obj: Any) -> list[Any]: ...
+    def alltoall(self, objs: Sequence[Any]) -> list[Any]: ...
 
 
 class _Done:
@@ -152,13 +157,13 @@ class _Group:
         self.lock = threading.Lock()
         self.slots: list = [None] * size
 
-    def box(self, src: int, dst: int, tag: int) -> "queue.Queue":
+    def box(self, src: int, dst: int, tag: int) -> queue.Queue:
         with self.lock:
             return self.boxes.setdefault((src, dst, tag), queue.Queue())
 
 
 class _RecvRequest:
-    def __init__(self, q: "queue.Queue", buf: np.ndarray, timeout: float) -> None:
+    def __init__(self, q: queue.Queue, buf: np.ndarray, timeout: float) -> None:
         self._q, self._buf, self._timeout, self._done = q, buf, timeout, False
 
     def wait(self) -> None:
@@ -166,7 +171,9 @@ class _RecvRequest:
             try:
                 data = self._q.get(timeout=self._timeout)
             except queue.Empty:
-                raise TimeoutError("ThreadComm receive timed out (missing matching send?)") from None
+                raise TimeoutError(
+                    "ThreadComm receive timed out (missing matching send?)"
+                ) from None
             self._buf[...] = data
             self._done = True
 
@@ -214,7 +221,9 @@ class ThreadComm:
         return self._exchange(obj if self.rank == root else None)[root]
 
     def scatter(self, objs, root=0):
-        return self._exchange(list(objs) if self.rank == root else None)[root][self.rank]
+        return self._exchange(list(objs) if self.rank == root else None)[root][
+            self.rank
+        ]
 
     def gather(self, obj, root=0):
         out = self._exchange(obj)
@@ -228,7 +237,10 @@ class ThreadComm:
             raise ValueError("alltoall needs one object per rank")
         table = self._exchange(list(objs))
         # round-trip through pickle: same isolation (and same picklability demands) as real MPI
-        return [pickle.loads(pickle.dumps(table[src][self.rank])) for src in range(self.size)]
+        return [
+            pickle.loads(pickle.dumps(table[src][self.rank]))
+            for src in range(self.size)
+        ]
 
 
 def run_ranks(n: int, fn: Callable[[ThreadComm], Any], timeout: float = 60.0) -> list:
@@ -247,12 +259,18 @@ def run_ranks(n: int, fn: Callable[[ThreadComm], Any], timeout: float = 60.0) ->
             errors[r] = exc
             group.barrier.abort()
 
-    threads = [threading.Thread(target=target, args=(r,), daemon=True) for r in range(n)]
+    threads = [
+        threading.Thread(target=target, args=(r,), daemon=True) for r in range(n)
+    ]
     for t in threads:
         t.start()
     for t in threads:
         t.join(timeout)
-    real = [e for e in errors if e is not None and not isinstance(e, threading.BrokenBarrierError)]
+    real = [
+        e
+        for e in errors
+        if e is not None and not isinstance(e, threading.BrokenBarrierError)
+    ]
     if real or any(e is not None for e in errors):
         raise (real or [e for e in errors if e is not None])[0]
     return results
@@ -309,7 +327,10 @@ class HaloExchanger:
                 import cupyx
 
                 xp = be.xp
-                entry["dev"] = (xp.empty(shape_s, field.dtype), xp.empty(shape_r, field.dtype))
+                entry["dev"] = (
+                    xp.empty(shape_s, field.dtype),
+                    xp.empty(shape_r, field.dtype),
+                )
                 entry["host"] = (
                     cupyx.empty_pinned(shape_s, field.dtype),
                     cupyx.empty_pinned(shape_r, field.dtype),
@@ -319,7 +340,10 @@ class HaloExchanger:
                     be.asarray(self._plan.recv.indices),
                 )
             else:
-                entry["host"] = (np.empty(shape_s, field.dtype), np.empty(shape_r, field.dtype))
+                entry["host"] = (
+                    np.empty(shape_s, field.dtype),
+                    np.empty(shape_r, field.dtype),
+                )
             self._bufs[key] = entry
         return self._bufs[key]
 
@@ -373,13 +397,13 @@ class HaloExchanger:
 
 # --------------------------------------------------------------- distribution
 def distribute_mesh(
-    global_mesh: Optional[Mesh],
+    global_mesh: Mesh | None,
     comm: Communicator,
     *,
     n_halo_layers: int = 1,
     halo_type: str = "face",
     method: str = "auto",
-    cell_weights: Optional[np.ndarray] = None,
+    cell_weights: np.ndarray | None = None,
     root: int = 0,
 ) -> Mesh:
     """Partition on ``root`` and scatter one local mesh to every rank.
@@ -393,11 +417,15 @@ def distribute_mesh(
     chunks = None
     if comm.rank == root:
         parts = partition_mesh(global_mesh, comm.size, method, cell_weights)
-        chunks = decompose(global_mesh, parts, n_halo_layers=n_halo_layers, halo_type=halo_type)
+        chunks = decompose(
+            global_mesh, parts, n_halo_layers=n_halo_layers, halo_type=halo_type
+        )
     return comm.scatter(chunks, root)
 
 
-def save_decomposition(locals_: Sequence[Mesh], prefix: str, compress: bool = True) -> list[str]:
+def save_decomposition(
+    locals_: Sequence[Mesh], prefix: str, compress: bool = True
+) -> list[str]:
     """Write ``<prefix>.rank<k>.npz`` for every local mesh (``compress=False`` for zlib-free C++ readers)."""
     from .serialization import save_mesh
 

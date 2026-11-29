@@ -1,7 +1,7 @@
+import gmsh
+
 from src.fvm_mesh.meshgen.geometry import Geometry
 from src.fvm_mesh.meshgen.mesh_generator import MeshGenerator
-
-import gmsh
 
 
 def main():

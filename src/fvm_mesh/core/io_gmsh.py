@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import numpy as np
 
-from .builder import build_mesh
 from ._winenv import preserve_process_path
+from .builder import build_mesh
 from .csr import Csr
 from .mesh import Mesh
 
@@ -34,7 +34,9 @@ def read_gmsh(
     try:
         import gmsh
     except ImportError as exc:  # pragma: no cover
-        raise ImportError("read_gmsh requires the 'gmsh' package (pip install gmsh)") from exc
+        raise ImportError(
+            "read_gmsh requires the 'gmsh' package (pip install gmsh)"
+        ) from exc
 
     with preserve_process_path():  # gmsh clobbers the Windows PATH, see _winenv
         owns = not gmsh.isInitialized()
@@ -58,7 +60,9 @@ def _extract(gmsh, patch_kinds) -> Mesh:
     nsorter = np.argsort(ntags)
 
     etypes, etags, enodes = gmsh.model.mesh.getElements()
-    dims = {int(t): int(gmsh.model.mesh.getElementProperties(int(t))[1]) for t in etypes}
+    dims = {
+        int(t): int(gmsh.model.mesh.getElementProperties(int(t))[1]) for t in etypes
+    }
     dim = max(dims.values())
     if dim not in (2, 3):
         raise ValueError(f"mesh dimension {dim} is not supported")
@@ -68,7 +72,9 @@ def _extract(gmsh, patch_kinds) -> Mesh:
         if dims[int(t)] != dim:
             continue
         n = int(gmsh.model.mesh.getElementProperties(int(t))[3])
-        conns.append(_lookup(ntags, nsorter, np.asarray(nd, dtype=np.int64)).reshape(-1, n))
+        conns.append(
+            _lookup(ntags, nsorter, np.asarray(nd, dtype=np.int64)).reshape(-1, n)
+        )
         types.append(np.full(conns[-1].shape[0], int(t)))
         cell_tags.append(np.asarray(tg, dtype=np.int64))
     counts = np.concatenate([np.full(c.shape[0], c.shape[1]) for c in conns])
@@ -85,12 +91,19 @@ def _extract(gmsh, patch_kinds) -> Mesh:
             et, _, en = gmsh.model.mesh.getElements(d, ent)
             for t, nd in zip(et, en):
                 n = int(gmsh.model.mesh.getElementProperties(int(t))[3])
-                rows = _lookup(ntags, nsorter, np.asarray(nd, dtype=np.int64)).reshape(-1, n)
+                rows = _lookup(ntags, nsorter, np.asarray(nd, dtype=np.int64)).reshape(
+                    -1, n
+                )
                 bf.append(rows)
                 bt.append(np.full(rows.shape[0], ptag))
     width = max((r.shape[1] for r in bf), default=0)
     boundary_faces = (
-        np.concatenate([np.pad(r, ((0, 0), (0, width - r.shape[1])), constant_values=-1) for r in bf])
+        np.concatenate(
+            [
+                np.pad(r, ((0, 0), (0, width - r.shape[1])), constant_values=-1)
+                for r in bf
+            ]
+        )
         if bf
         else None
     )

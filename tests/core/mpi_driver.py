@@ -1,4 +1,5 @@
 """Run under ``mpiexec -n N``; prints RANK_OK on success (used by test_comm.py)."""
+
 import sys
 from pathlib import Path
 
@@ -20,7 +21,7 @@ m = distribute_mesh(gm, comm, n_halo_layers=2, method="rcb")
 assert m.partition.rank == comm.rank and m.partition.n_ranks == comm.size
 
 f = phi(m.cell_centers)
-f[m.n_owned_cells:] = np.nan
+f[m.n_owned_cells :] = np.nan
 halo = HaloExchanger(m, comm)
 halo.begin(f)
 _ = f[: m.partition.n_inner_cells].sum()
@@ -40,10 +41,10 @@ if "--gpu" in sys.argv:
     be = bind_device(comm)  # node-rank % n_gpus
     dm = m.to_device(be)
     g = cp.asarray(phi(m.cell_centers))
-    g[m.n_owned_cells:] = cp.nan
+    g[m.n_owned_cells :] = cp.nan
     halo.exchange(g)  # device array, staged through pinned host buffers
     assert np.allclose(cp.asnumpy(g), phi(m.cell_centers)), "gpu halo values wrong"
-    grad = ops.gradient(dm, g, cp.asarray(phi(m.face_centers[m.n_internal_faces:])))
+    grad = ops.gradient(dm, g, cp.asarray(phi(m.face_centers[m.n_internal_faces :])))
     assert bool(cp.isfinite(grad[: m.n_owned_cells]).all())
     print("GPU", comm.rank, be, flush=True)
 print("RANK_OK", comm.rank, flush=True)

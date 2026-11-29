@@ -12,8 +12,8 @@ neighbour position (e.g. least-squares gradients).
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Sequence, Tuple, Union
 
 import numpy as np
 from scipy.spatial import cKDTree
@@ -27,11 +27,11 @@ class PeriodicPair:
 
     name_a: str
     name_b: str
-    offset: Tuple[float, float, float]
+    offset: tuple[float, float, float]
     n_faces: int
 
 
-PairSpec = Union[Tuple[str, str], Tuple[str, str, Sequence[float]]]
+PairSpec = tuple[str, str] | tuple[str, str, Sequence[float]]
 
 
 def make_periodic(mesh: Mesh, pairs: Sequence[PairSpec], tol: float = 1e-6) -> Mesh:
@@ -76,7 +76,9 @@ def make_periodic(mesh: Mesh, pairs: Sequence[PairSpec], tol: float = 1e-6) -> M
         if len(spec) > 2 and spec[2] is not None:
             offset = np.asarray(spec[2], dtype=float)
         else:
-            offset = mesh.face_centers[fb].mean(axis=0) - mesh.face_centers[fa].mean(axis=0)
+            offset = mesh.face_centers[fb].mean(axis=0) - mesh.face_centers[fa].mean(
+                axis=0
+            )
 
         dist, j = cKDTree(mesh.face_centers[fb]).query(mesh.face_centers[fa] + offset)
         if dist.max() > tol * extent or np.unique(j).size != j.size:
@@ -85,8 +87,12 @@ def make_periodic(mesh: Mesh, pairs: Sequence[PairSpec], tol: float = 1e-6) -> M
                 f"{offset.tolist()} (worst mismatch {dist.max():.3e}); pass the offset explicitly"
             )
         fb_m = fb[j]
-        if not np.allclose(mesh.face_areas[fa], mesh.face_areas[fb_m], rtol=1e-6, atol=0.0):
-            raise ValueError(f"matched faces of {name_a!r}/{name_b!r} have different areas")
+        if not np.allclose(
+            mesh.face_areas[fa], mesh.face_areas[fb_m], rtol=1e-6, atol=0.0
+        ):
+            raise ValueError(
+                f"matched faces of {name_a!r}/{name_b!r} have different areas"
+            )
 
         ca, cb = owner[fa], owner[fb_m]
         if np.any(ca == cb):
@@ -95,15 +101,23 @@ def make_periodic(mesh: Mesh, pairs: Sequence[PairSpec], tol: float = 1e-6) -> M
                 "a cell would be its own neighbour"
             )
         swap = cb < ca  # keep owner < neighbour
-        src_parts.append(np.where(swap, fb_m, fa))  # the owner's own face carries outward geometry
+        src_parts.append(
+            np.where(swap, fb_m, fa)
+        )  # the owner's own face carries outward geometry
         own_parts.append(np.where(swap, cb, ca))
         nei_parts.append(np.where(swap, ca, cb))
         shift_parts.append(np.where(swap[:, None], offset, -offset))
         removed[fa] = removed[fb_m] = True
-        records.append(PeriodicPair(name_a, name_b, tuple(float(x) for x in offset), int(fa.size)))
+        records.append(
+            PeriodicPair(name_a, name_b, tuple(float(x) for x in offset), int(fa.size))
+        )
 
     src = np.concatenate(src_parts)
-    own, nei, shift = np.concatenate(own_parts), np.concatenate(nei_parts), np.concatenate(shift_parts)
+    own, nei, shift = (
+        np.concatenate(own_parts),
+        np.concatenate(nei_parts),
+        np.concatenate(shift_parts),
+    )
     order = np.lexsort((nei, own))
     kept_b = np.nonzero(~removed[ni:])[0] + ni
     src_all = np.concatenate([src[order], kept_b])

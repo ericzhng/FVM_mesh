@@ -2,7 +2,13 @@ import numpy as np
 import pytest
 
 from fvm_mesh.core import (
-    check_decomposition, check_mesh, decompose, load_mesh, partition_mesh, save_mesh, structured_box,
+    check_decomposition,
+    check_mesh,
+    decompose,
+    load_mesh,
+    partition_mesh,
+    save_mesh,
+    structured_box,
 )
 from fvm_mesh.core.partition import partition_summary
 
@@ -24,7 +30,9 @@ def green_gauss(mesh, phi_cells, phi_fun):
 
 
 def phi(x):
-    return np.sin(x[:, 0]) + 0.3 * x[:, 1] * x[:, 1] + (x[:, 2] if x.shape[1] > 2 else 0)
+    return (
+        np.sin(x[:, 0]) + 0.3 * x[:, 1] * x[:, 1] + (x[:, 2] if x.shape[1] > 2 else 0)
+    )
 
 
 def exchange(locals_, data):
@@ -114,13 +122,22 @@ def test_serialization_roundtrip(tmp_path, box):
         f = tmp_path / "m.npz"
         save_mesh(m, f)
         r = load_mesh(f)
-        for name in ("nodes", "owner", "neighbour", "face_sf", "cell_volumes", "face_weights"):
+        for name in (
+            "nodes",
+            "owner",
+            "neighbour",
+            "face_sf",
+            "cell_volumes",
+            "face_weights",
+        ):
             assert np.array_equal(getattr(m, name), getattr(r, name)), name
         assert np.array_equal(m.face_nodes.indices, r.face_nodes.indices)
         assert [p.name for p in m.patches] == [p.name for p in r.patches]
         assert (m.partition is None) == (r.partition is None)
         if m.partition:
-            assert np.array_equal(m.partition.comm.send.indices, r.partition.comm.send.indices)
+            assert np.array_equal(
+                m.partition.comm.send.indices, r.partition.comm.send.indices
+            )
 
 
 @pytest.mark.parametrize("kind", ["tet", "prism"])
@@ -144,7 +161,9 @@ def test_unstructured_3d_gmsh(tmp_path, kind):
     exchange(L, data)
     for x, d in zip(L, data):
         n = x.n_owned_cells
-        assert np.allclose(green_gauss(x, d, phi)[:n], ref[x.partition.cell_gid[:n]], atol=1e-10)
+        assert np.allclose(
+            green_gauss(x, d, phi)[:n], ref[x.partition.cell_gid[:n]], atol=1e-10
+        )
 
 
 def test_mixed_2d_gmsh(tmp_path):

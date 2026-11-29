@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 A manager for partitioning meshes and creating local mesh instances.
 
@@ -8,14 +7,14 @@ information, and creating multiple `LocalMesh` instances for distributed
 environments.
 """
 
-from typing import Any, Dict, List, Set, Optional
+from typing import Any
 
 import numpy as np
 import numpy.typing as npt
 
-from .poly_mesh import PolyMesh
 from .local_mesh import LocalMesh
 from .partition import partition_mesh, print_partition_summary
+from .poly_mesh import PolyMesh
 
 
 class MeshPartitionManager:
@@ -28,7 +27,7 @@ class MeshPartitionManager:
     @staticmethod
     def _find_send_candidates(
         global_mesh: PolyMesh, cell_partitions: npt.NDArray[np.int_]
-    ) -> Dict[int, Dict[int, List[int]]]:
+    ) -> dict[int, dict[int, list[int]]]:
         """
         Determines which cells each partition needs to send to its neighbors.
 
@@ -48,7 +47,7 @@ class MeshPartitionManager:
             return {}
 
         n_parts = int(np.max(cell_partitions) + 1)
-        send_candidates: Dict[int, Dict[int, Set[int]]] = {
+        send_candidates: dict[int, dict[int, set[int]]] = {
             r: {} for r in range(n_parts)
         }
 
@@ -63,12 +62,12 @@ class MeshPartitionManager:
                         ).add(g_idx)
 
         # Convert sets to sorted lists for deterministic behavior
-        global_send_map: Dict[int, Dict[int, List[int]]] = {
+        global_send_map: dict[int, dict[int, list[int]]] = {
             r: {} for r in range(n_parts)
         }
         for rank, send_dict in send_candidates.items():
             for neighbor_rank, g_indices_set in send_dict.items():
-                global_send_map[rank][neighbor_rank] = sorted(list(g_indices_set))
+                global_send_map[rank][neighbor_rank] = sorted(g_indices_set)
 
         return global_send_map
 
@@ -76,8 +75,8 @@ class MeshPartitionManager:
     def _compute_halo_indices(
         global_mesh: PolyMesh,
         cell_partitions: npt.NDArray[np.int_],
-        global_send_map: Dict[int, Dict[int, List[int]]],
-    ) -> Dict[int, Dict[str, Any]]:
+        global_send_map: dict[int, dict[int, list[int]]],
+    ) -> dict[int, dict[str, Any]]:
         """
         Builds communication maps for halo exchange between partitions.
 
@@ -114,14 +113,14 @@ class MeshPartitionManager:
                 else {}
             )
 
-        halo_data: Dict[int, Dict[str, Any]] = {}
+        halo_data: dict[int, dict[str, Any]] = {}
         for rank in range(n_parts):
             owned_cells_g = np.where(cell_partitions == rank)[0]
             g2l_owned_map = {g: l for l, g in enumerate(owned_cells_g)}
 
             # Collect all halo cells this rank will receive
-            halo_cells_g: List[int] = []
-            halo_from_neighbors_g: Dict[int, List[int]] = {}
+            halo_cells_g: list[int] = []
+            halo_from_neighbors_g: dict[int, list[int]] = {}
             for sender_rank, send_dict in global_send_map.items():
                 if rank in send_dict:
                     cells_to_recv = send_dict[rank]
@@ -135,7 +134,7 @@ class MeshPartitionManager:
             }
 
             # Create local send map from the global send map
-            send_map_local: Dict[int, List[int]] = {}
+            send_map_local: dict[int, list[int]] = {}
             if rank in global_send_map:
                 for neighbor_rank, g_indices_to_send in global_send_map[rank].items():
                     send_map_local[neighbor_rank] = [
@@ -143,7 +142,7 @@ class MeshPartitionManager:
                     ]
 
             # Create local recv map
-            recv_map_local: Dict[int, List[int]] = {}
+            recv_map_local: dict[int, list[int]] = {}
             for neighbor_rank, g_indices_to_recv in halo_from_neighbors_g.items():
                 recv_map_local[neighbor_rank] = [
                     g2l_halo_map[g] for g in g_indices_to_recv
@@ -161,13 +160,13 @@ class MeshPartitionManager:
     def create_local_meshes(
         cls,
         global_mesh: PolyMesh,
-        n_parts: Optional[int] = None,
-        cell_partitions: Optional[npt.NDArray[np.int_]] = None,
+        n_parts: int | None = None,
+        cell_partitions: npt.NDArray[np.int_] | None = None,
         partition_method: str = "auto",
-        reorder_cells_strategy: Optional[str] = None,
-        reorder_nodes_strategy: Optional[str] = None,
+        reorder_cells_strategy: str | None = None,
+        reorder_nodes_strategy: str | None = None,
         store_order: bool = False,
-    ) -> List["LocalMesh"]:
+    ) -> list["LocalMesh"]:
         """
         Partitions a global mesh and creates a list of local mesh objects.
 

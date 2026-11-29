@@ -12,7 +12,7 @@ owned cells; cells of halo layer >= 2 have no faces.
 
 from __future__ import annotations
 
-from typing import Optional, Sequence
+from collections.abc import Sequence
 
 import numpy as np
 from scipy.sparse import coo_matrix
@@ -58,7 +58,7 @@ def decompose(
     *,
     n_halo_layers: int = 1,
     halo_type: str = "face",
-    ranks: Optional[Sequence[int]] = None,
+    ranks: Sequence[int] | None = None,
 ) -> list[Mesh]:
     """Create rank-local meshes.
 
@@ -89,7 +89,9 @@ def decompose(
         adj = cell_adjacency(mesh)
     elif halo_type == "node":
         if mesh.periodic:
-            raise NotImplementedError("halo_type='node' does not cross periodic boundaries yet")
+            raise NotImplementedError(
+                "halo_type='node' does not cross periodic boundaries yet"
+            )
         adj = _node_adjacency(mesh)
     else:
         raise ValueError("halo_type must be 'face' or 'node'")
@@ -175,7 +177,9 @@ def _build_local(mesh: Mesh, parts, rank, halos, sent) -> Mesh:
     if mesh.face_shift is not None:
         n_int_l = inner.size + iface.size
         shift_l = mesh.face_shift[gf[:n_int_l]].copy()
-        shift_l[: inner.size][swap_i] *= -1.0  # swapped owner/neighbour mirrors the image
+        shift_l[: inner.size][
+            swap_i
+        ] *= -1.0  # swapped owner/neighbour mirrors the image
     owner_l = g2l[own_g[gf]]
     neigh_l = g2l[nei_g[gf[: inner.size + iface.size]]]
     owner_l[: inner.size][flip[: inner.size]] = g2l[nei_g[inner]][swap_i]
@@ -194,8 +198,16 @@ def _build_local(mesh: Mesh, parts, rank, halos, sent) -> Mesh:
         send_rows[s] = np.sort(g[parts[g] == rank])
         mine = np.nonzero(halo_owner == s)[0]
         recv_rows[s] = n_owned + mine[np.argsort(halo_g[mine], kind="stable")]
-    send = Csr.from_lists([as_index(g2l[send_rows[s]]) for s in nbr]) if nbr.size else Csr.from_lists([])
-    recv = Csr.from_lists([as_index(recv_rows[s]) for s in nbr]) if nbr.size else Csr.from_lists([])
+    send = (
+        Csr.from_lists([as_index(g2l[send_rows[s]]) for s in nbr])
+        if nbr.size
+        else Csr.from_lists([])
+    )
+    recv = (
+        Csr.from_lists([as_index(recv_rows[s]) for s in nbr])
+        if nbr.size
+        else Csr.from_lists([])
+    )
 
     info = PartitionInfo(
         rank=rank,

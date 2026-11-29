@@ -22,7 +22,6 @@ All arrays are flat, C-contiguous NumPy arrays (local indices ``int32``).
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Dict, List, Optional
 
 import numpy as np
 
@@ -117,16 +116,16 @@ class Mesh:
         face_nodes: Csr,
         owner: np.ndarray,
         neighbour: np.ndarray,
-        patches: List[Patch],
+        patches: list[Patch],
         *,
-        face_centers: Optional[np.ndarray] = None,
-        face_sf: Optional[np.ndarray] = None,
-        cell_centers: Optional[np.ndarray] = None,
-        cell_volumes: Optional[np.ndarray] = None,
-        cell_zones: Optional[Dict[str, np.ndarray]] = None,
-        partition: Optional[PartitionInfo] = None,
-        face_shift: Optional[np.ndarray] = None,
-        periodic: Optional[list] = None,
+        face_centers: np.ndarray | None = None,
+        face_sf: np.ndarray | None = None,
+        cell_centers: np.ndarray | None = None,
+        cell_volumes: np.ndarray | None = None,
+        cell_zones: dict[str, np.ndarray] | None = None,
+        partition: PartitionInfo | None = None,
+        face_shift: np.ndarray | None = None,
+        periodic: list | None = None,
     ) -> None:
         self.dim = int(dim)
         self.nodes = np.ascontiguousarray(nodes, dtype=np.float64)
@@ -140,7 +139,9 @@ class Mesh:
         self.cell_zones = dict(cell_zones or {})
         self.partition = partition
         self.face_shift = (
-            None if face_shift is None else np.ascontiguousarray(face_shift, dtype=np.float64)
+            None
+            if face_shift is None
+            else np.ascontiguousarray(face_shift, dtype=np.float64)
         )
         self.periodic = list(periodic or [])  # PeriodicPair records (see core.periodic)
 
@@ -168,7 +169,9 @@ class Mesh:
     def _build_cell_faces(self) -> None:
         ni = self.n_internal_faces
         cells = np.concatenate([self.owner, self.neighbour]).astype(np.int64)
-        faces = np.concatenate([np.arange(self.n_faces), np.arange(ni)]).astype(np.int64)
+        faces = np.concatenate([np.arange(self.n_faces), np.arange(ni)]).astype(
+            np.int64
+        )
         signs = np.concatenate([np.ones(self.n_faces), -np.ones(ni)])
         order = np.lexsort((faces, cells))
         counts = np.bincount(cells, minlength=self.n_cells)
@@ -238,16 +241,22 @@ class Mesh:
         for p in self.patches:
             if p.name == name:
                 return p
-        raise KeyError(f"no patch named {name!r}; have {[p.name for p in self.patches]}")
+        raise KeyError(
+            f"no patch named {name!r}; have {[p.name for p in self.patches]}"
+        )
 
     # ------------------------------------------------------------------- misc
     def summary(self) -> str:
         n = self.n_owned_cells
         lines = [
-            f"Mesh {self.dim}D: {self.n_cells} cells, {self.n_faces} faces "
-            f"({self.n_internal_faces} internal), {self.n_nodes} nodes",
-            f"  volume: owned total {self.cell_volumes[:n].sum():.6g}, "
-            f"min {self.cell_volumes.min():.3e}, max {self.cell_volumes.max():.3e}",
+            (
+                f"Mesh {self.dim}D: {self.n_cells} cells, {self.n_faces} faces "
+                f"({self.n_internal_faces} internal), {self.n_nodes} nodes"
+            ),
+            (
+                f"  volume: owned total {self.cell_volumes[:n].sum():.6g}, "
+                f"min {self.cell_volumes.min():.3e}, max {self.cell_volumes.max():.3e}"
+            ),
         ]
         for p in self.patches:
             lines.append(f"  patch {p.name!r} [{p.kind}]: {p.size} faces")

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Sequence
+from collections.abc import Sequence
 
 import numpy as np
 
@@ -54,7 +54,9 @@ def structured_box(
     lengths = np.ones(dim) if lengths is None else np.asarray(lengths, dtype=float)
     origin = np.zeros(dim) if origin is None else np.asarray(origin, dtype=float)
 
-    axes = [origin[d] + lengths[d] * np.linspace(0.0, 1.0, shape[d] + 1) for d in range(dim)]
+    axes = [
+        origin[d] + lengths[d] * np.linspace(0.0, 1.0, shape[d] + 1) for d in range(dim)
+    ]
     grids = np.meshgrid(*axes, indexing="ij")
     nodes = np.zeros((grids[0].size, 3))
     for d in range(dim):

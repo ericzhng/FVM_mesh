@@ -1,16 +1,18 @@
-# -*- coding: utf-8 -*-
 """
 This module provides reporting functions for mesh quality analysis.
 """
+
 from __future__ import annotations
+
 from typing import TYPE_CHECKING
+
 import numpy as np
 
 if TYPE_CHECKING:
     from .quality import MeshQuality
 
 
-def format_quality_summary(quality: "MeshQuality") -> str:
+def format_quality_summary(quality: MeshQuality) -> str:
     """
     Formats a summary of the computed mesh quality metrics.
     """
@@ -24,11 +26,11 @@ def format_quality_summary(quality: "MeshQuality") -> str:
     return "\n".join(report)
 
 
-def _format_metric_table(quality: "MeshQuality") -> str:
+def _format_metric_table(quality: MeshQuality) -> str:
     """Formats the table of quality metrics."""
     lines = []
     lines.append(f"  {'Metric':<25} {'Min':>15} {'Max':>15} {'Average':>15}")
-    lines.append(f"  {'-'*24} {'-'*15} {'-'*15} {'-'*15}")
+    lines.append(f"  {'-' * 24} {'-' * 15} {'-' * 15} {'-' * 15}")
 
     lines.append(
         _format_metric_row(
@@ -76,7 +78,7 @@ def _format_metric_row(
     return None
 
 
-def _format_connectivity_issues(quality: "MeshQuality") -> str:
+def _format_connectivity_issues(quality: MeshQuality) -> str:
     """Formats any connectivity issues found."""
     lines = []
     lines.append(f"\n{'--- Connectivity Check ---':^80}")

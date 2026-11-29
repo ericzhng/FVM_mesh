@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import Optional, Sequence
 
 import numpy as np
 
@@ -72,7 +72,9 @@ def check_mesh(
     # volumes and closedness on cells with complete face lists
     n_own = mesh.n_owned_cells
     if np.any(mesh.cell_volumes[:n_own] <= 0):
-        r.errors.append(f"{int((mesh.cell_volumes[:n_own] <= 0).sum())} owned cells with non-positive volume")
+        r.errors.append(
+            f"{int((mesh.cell_volumes[:n_own] <= 0).sum())} owned cells with non-positive volume"
+        )
     cf = mesh.cell_faces
     if n_own:
         sf = mesh.face_sf[cf.indices] * mesh.cell_face_signs[:, None]
@@ -85,13 +87,17 @@ def check_mesh(
         rel = np.linalg.norm(net, axis=1) / np.maximum(mag, 1e-300)
         r.stats["max_cell_closure_error"] = float(rel.max())
         if rel.max() > closure_tol:
-            r.errors.append(f"cells are not closed (max relative error {rel.max():.2e})")
+            r.errors.append(
+                f"cells are not closed (max relative error {rel.max():.2e})"
+            )
 
     if mesh.face_shift is not None and mesh.face_shift.shape != (ni, 3):
         r.errors.append("face_shift must have one row per internal face")
     if mesh.periodic:
         r.stats["n_periodic_faces"] = float(mesh.periodic_faces.size)
-        if part is None and mesh.periodic_faces.size != sum(p.n_faces for p in mesh.periodic):
+        if part is None and mesh.periodic_faces.size != sum(
+            p.n_faces for p in mesh.periodic
+        ):
             r.errors.append("periodic face count does not match the periodic records")
 
     used = np.zeros(mesh.n_nodes, dtype=bool)
@@ -105,14 +111,16 @@ def check_mesh(
         r.stats["min_cell_volume"] = float(mesh.cell_volumes.min())
         r.stats["max_cell_volume"] = float(mesh.cell_volumes.max())
         if mesh.face_non_orthogonality.max() > max_non_orthogonality:
-            r.warnings.append(f"max non-orthogonality {mesh.face_non_orthogonality.max():.1f} deg")
+            r.warnings.append(
+                f"max non-orthogonality {mesh.face_non_orthogonality.max():.1f} deg"
+            )
         if mesh.face_skewness.max() > max_skewness:
             r.warnings.append(f"max skewness {mesh.face_skewness.max():.2f}")
     return r
 
 
 def check_decomposition(
-    locals_: Sequence[Mesh], global_mesh: Optional[Mesh] = None
+    locals_: Sequence[Mesh], global_mesh: Mesh | None = None
 ) -> CheckReport:
     """Cross-rank consistency of a complete set of local meshes."""
     r = CheckReport()
@@ -122,7 +130,9 @@ def check_decomposition(
         return r
     n_global = next(iter(by_rank.values())).partition.n_global_cells
     if len(by_rank) == next(iter(by_rank.values())).partition.n_ranks:
-        owned = np.concatenate([m.partition.cell_gid[: m.n_owned_cells] for m in locals_])
+        owned = np.concatenate(
+            [m.partition.cell_gid[: m.n_owned_cells] for m in locals_]
+        )
         if owned.size != n_global or np.unique(owned).size != n_global:
             r.errors.append("owned cells do not tile the global mesh exactly once")
         if global_mesh is not None:
@@ -141,9 +151,14 @@ def check_decomposition(
             got = b.partition.cell_gid[b.partition.comm.recv_from(pa.rank)]
             if not np.array_equal(sent, got):
                 r.errors.append(f"send {pa.rank}->{s} does not match recv on rank {s}")
-            elif not np.allclose(a.cell_centers[pa.comm.send[k]], b.cell_centers[b.partition.comm.recv_from(pa.rank)]):
+            elif not np.allclose(
+                a.cell_centers[pa.comm.send[k]],
+                b.cell_centers[b.partition.comm.recv_from(pa.rank)],
+            ):
                 r.errors.append(f"halo geometry {pa.rank}->{s} differs from owner")
-        for s, lo, hi in zip(pa.interface_ranks, pa.interface_offsets[:-1], pa.interface_offsets[1:]):
+        for s, lo, hi in zip(
+            pa.interface_ranks, pa.interface_offsets[:-1], pa.interface_offsets[1:]
+        ):
             if int(s) in by_rank:
                 b = by_rank[int(s)].partition
                 j = int(np.nonzero(b.interface_ranks == pa.rank)[0][0])

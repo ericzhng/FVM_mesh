@@ -22,8 +22,8 @@ on boundary faces; periodic meshes and node-adjacency halos are not supported.
 
 from __future__ import annotations
 
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from typing import Callable, Dict, List, Optional, Sequence
 
 import numpy as np
 
@@ -57,11 +57,11 @@ class CellChunk:
     cell_nodes: Csr
     node_gid: np.ndarray
     node_xyz: np.ndarray
-    boundary_faces: Optional[np.ndarray] = None
-    boundary_tags: Optional[np.ndarray] = None
-    boundary_tagger: Optional[Callable[[np.ndarray], np.ndarray]] = None
-    patch_names: Dict[int, str] = field(default_factory=dict)
-    patch_kinds: Optional[Dict[str, str]] = None
+    boundary_faces: np.ndarray | None = None
+    boundary_tags: np.ndarray | None = None
+    boundary_tagger: Callable[[np.ndarray], np.ndarray] | None = None
+    patch_names: dict[int, str] = field(default_factory=dict)
+    patch_kinds: dict[str, str] | None = None
 
 
 # ----------------------------------------------------------------------------- chunk makers
@@ -75,7 +75,7 @@ def chunk_from_mesh(mesh: Mesh, comm) -> CellChunk:
     fn, ni = mesh.face_nodes, mesh.n_internal_faces
     faces = np.arange(ni, mesh.n_faces)
     faces = faces[(mesh.owner[faces] >= lo) & (mesh.owner[faces] < hi)]
-    names: Dict[int, str] = {}
+    names: dict[int, str] = {}
     tags = np.full(mesh.n_faces, -1, dtype=np.int64)
     for p in mesh.patches:
         tags[p.start : p.start + p.size] = p.tag
@@ -99,8 +99,8 @@ def chunk_from_mesh(mesh: Mesh, comm) -> CellChunk:
 def structured_box_chunk(
     shape: Sequence[int],
     comm,
-    lengths: Optional[Sequence[float]] = None,
-    origin: Optional[Sequence[float]] = None,
+    lengths: Sequence[float] | None = None,
+    origin: Sequence[float] | None = None,
 ) -> CellChunk:
     """This rank's contiguous slab of cells of :func:`structured_box` - built without ever
     creating the global mesh (cell and node ids/coordinates are computed analytically)."""
@@ -117,14 +117,26 @@ def structured_box_chunk(
         corners = [(0, 0), (1, 0), (1, 1), (0, 1)]
         etype = 3
     else:
-        corners = [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0), (0, 0, 1), (1, 0, 1), (1, 1, 1), (0, 1, 1)]
+        corners = [
+            (0, 0, 0),
+            (1, 0, 0),
+            (1, 1, 0),
+            (0, 1, 0),
+            (0, 0, 1),
+            (1, 0, 1),
+            (1, 1, 1),
+            (0, 1, 1),
+        ]
         etype = 5
     conn = np.stack(
-        [np.ravel_multi_index(tuple((ijk + np.array(c)).T), nshape) for c in corners], axis=1
+        [np.ravel_multi_index(tuple((ijk + np.array(c)).T), nshape) for c in corners],
+        axis=1,
     ).astype(np.int64)
     nodes = np.unique(conn)
     nijk = np.stack(np.unravel_index(nodes, nshape), axis=1)
-    axes = [origin[d] + lengths[d] * np.linspace(0.0, 1.0, shape[d] + 1) for d in range(dim)]
+    axes = [
+        origin[d] + lengths[d] * np.linspace(0.0, 1.0, shape[d] + 1) for d in range(dim)
+    ]
     xyz = np.zeros((nodes.size, 3))
     for d in range(dim):
         xyz[:, d] = axes[d][nijk[:, d]]
@@ -138,7 +150,7 @@ def structured_box_chunk(
 
 # ----------------------------------------------------------------------------- partitioning
 def distributed_sfc_partition(
-    centers: np.ndarray, weights: Optional[np.ndarray], comm, n_parts: Optional[int] = None
+    centers: np.ndarray, weights: np.ndarray | None, comm, n_parts: int | None = None
 ) -> np.ndarray:
     """Morton-curve partition of points spread over the ranks (no rank sees all points).
 
@@ -151,7 +163,9 @@ def distributed_sfc_partition(
     w = np.ones(n) if weights is None else np.asarray(weights, dtype=float)
     lo = comm.allreduce(centers.min(axis=0) if n else np.full(3, np.inf), "min")
     hi = comm.allreduce(centers.max(axis=0) if n else np.full(3, -np.inf), "max")
-    keys = morton_codes(centers, lo, hi).astype(np.int64) if n else np.empty(0, np.int64)
+    keys = (
+        morton_codes(centers, lo, hi).astype(np.int64) if n else np.empty(0, np.int64)
+    )
     if P == 1:
         return np.zeros(n, dtype=np.int32)
     order = np.argsort(keys, kind="stable")
@@ -183,25 +197,25 @@ def hash_rank(keys: np.ndarray, n_ranks: int) -> np.ndarray:
     return (h % np.uint64(n_ranks)).astype(np.int64)
 
 
-def unpack_halo_reply(chunks: List[dict]) -> dict:
+def unpack_halo_reply(chunks: list[dict]) -> dict:
     """Concatenate the halo replies received so far (per-cell arrays + a node table)."""
     if not chunks:
-        return dict(
-            gid=np.empty(0, np.int64), types=np.empty(0, np.int16), cn=Csr.from_counts(np.empty(0, np.int64), np.empty(0, np.int64)),
-            center=np.empty((0, 3)), vol=np.empty(0), ngid=np.empty(0, np.int64), nxyz=np.empty((0, 3)),
-            rank=np.empty(0, np.int64), layer=np.empty(0, np.int64),
-        )  # fmt: skip
-    cat = lambda k: np.concatenate([c[k] for c in chunks])  # noqa: E731
-    return dict(
-        gid=cat("gid"), types=cat("types"), cn=Csr.from_counts(cat("counts"), cat("conn")),
-        center=cat("center"), vol=cat("vol"), ngid=cat("ngid"), nxyz=cat("nxyz"),
-        rank=np.concatenate([np.full(len(c["gid"]), c["rank"], dtype=np.int64) for c in chunks]),
-        layer=np.concatenate([np.full(len(c["gid"]), c["layer"], dtype=np.int64) for c in chunks]),
-    )  # fmt: skip
+        return {
+            "gid": np.empty(0, np.int64), "types": np.empty(0, np.int16), "cn": Csr.from_counts(np.empty(0, np.int64), np.empty(0, np.int64)),
+            "center": np.empty((0, 3)), "vol": np.empty(0), "ngid": np.empty(0, np.int64), "nxyz": np.empty((0, 3)),
+            "rank": np.empty(0, np.int64), "layer": np.empty(0, np.int64),
+        }  # fmt: skip
+    cat = lambda k: np.concatenate([c[k] for c in chunks])
+    return {
+        "gid": cat("gid"), "types": cat("types"), "cn": Csr.from_counts(cat("counts"), cat("conn")),
+        "center": cat("center"), "vol": cat("vol"), "ngid": cat("ngid"), "nxyz": cat("nxyz"),
+        "rank": np.concatenate([np.full(len(c["gid"]), c["rank"], dtype=np.int64) for c in chunks]),
+        "layer": np.concatenate([np.full(len(c["gid"]), c["layer"], dtype=np.int64) for c in chunks]),
+    }  # fmt: skip
 
 
 # ------------------------------------------------------------------------------- pipeline
-def _cat(parts: List[np.ndarray], like: np.ndarray) -> np.ndarray:
+def _cat(parts: list[np.ndarray], like: np.ndarray) -> np.ndarray:
     return np.concatenate(parts) if parts else like[:0]
 
 
@@ -216,7 +230,7 @@ def distribute_chunks(
     comm,
     *,
     n_halo_layers: int = 1,
-    cell_weights: Optional[np.ndarray] = None,
+    cell_weights: np.ndarray | None = None,
 ) -> Mesh:
     """Build this rank's local mesh from chunks spread over all ranks (collective).
 
@@ -228,7 +242,10 @@ def distribute_chunks(
     dim, N = chunk.dim, chunk.n_global_cells
 
     # ---- A. partition by space-filling curve ------------------------------------------------
-    cn_loc = Csr(chunk.cell_nodes.offsets, np.searchsorted(chunk.node_gid, chunk.cell_nodes.indices))
+    cn_loc = Csr(
+        chunk.cell_nodes.offsets,
+        np.searchsorted(chunk.node_gid, chunk.cell_nodes.indices),
+    )
     centers = (
         cn_loc.reduce_sum(chunk.node_xyz[cn_loc.indices]) / cn_loc.counts[:, None]
         if len(cn_loc)
@@ -237,9 +254,13 @@ def distribute_chunks(
     parts = distributed_sfc_partition(centers, cell_weights, comm, P)
     per_part = comm.allreduce(np.bincount(parts, minlength=P).astype(np.int64), "sum")
     if int(per_part.sum()) != N:
-        raise ValueError(f"chunks hold {int(per_part.sum())} cells, expected n_global_cells={N}")
+        raise ValueError(
+            f"chunks hold {int(per_part.sum())} cells, expected n_global_cells={N}"
+        )
     if np.any(per_part == 0):
-        raise ValueError(f"empty partitions {np.nonzero(per_part == 0)[0].tolist()}: too few cells for {P} ranks")
+        raise ValueError(
+            f"empty partitions {np.nonzero(per_part == 0)[0].tolist()}: too few cells for {P} ranks"
+        )
 
     # ---- B. move cells (with the nodes they need) to their owners ---------------------------
     outbox = []
@@ -247,17 +268,18 @@ def distribute_chunks(
         sel = np.nonzero(parts == r)[0]
         sub = chunk.cell_nodes.take(sel)
         need = np.unique(sub.indices)
-        outbox.append(dict(
-            gid=chunk.cell_gid[sel], types=chunk.cell_types[sel], counts=sub.counts, conn=sub.indices,
-            ngid=need, nxyz=chunk.node_xyz[np.searchsorted(chunk.node_gid, need)],
-        ))  # fmt: skip
+        outbox.append({
+            "gid": chunk.cell_gid[sel], "types": chunk.cell_types[sel], "counts": sub.counts, "conn": sub.indices,
+            "ngid": need, "nxyz": chunk.node_xyz[np.searchsorted(chunk.node_gid, need)],
+        })  # fmt: skip
     inbox = comm.alltoall(outbox)
     own_gid = np.concatenate([m["gid"] for m in inbox])
     order = np.argsort(own_gid, kind="stable")
     own_gid = own_gid[order]
     own_types = np.concatenate([m["types"] for m in inbox])[order]
     own_cn = Csr.from_counts(
-        np.concatenate([m["counts"] for m in inbox]), np.concatenate([m["conn"] for m in inbox])
+        np.concatenate([m["counts"] for m in inbox]),
+        np.concatenate([m["conn"] for m in inbox]),
     ).take(order)  # global node ids
     all_n = np.concatenate([m["ngid"] for m in inbox])
     all_x = np.concatenate([m["nxyz"] for m in inbox])
@@ -267,7 +289,9 @@ def distribute_chunks(
     del inbox, outbox
 
     own_cn_loc = Csr(own_cn.offsets, np.searchsorted(node_gid, own_cn.indices))
-    cest = own_cn_loc.reduce_sum(node_xyz[own_cn_loc.indices]) / own_cn_loc.counts[:, None]
+    cest = (
+        own_cn_loc.reduce_sum(node_xyz[own_cn_loc.indices]) / own_cn_loc.counts[:, None]
+    )
 
     # ---- C. faces of owned cells; match the unmatched ones across ranks --------------------
     rc, rn = face_records(own_cn, own_types)
@@ -282,22 +306,48 @@ def distribute_chunks(
 
     dest = hash_rank(um_keys, P)
     has_tags = chunk.boundary_faces is not None and len(chunk.boundary_faces) > 0
-    tkeys = _sorted_keys(np.asarray(chunk.boundary_faces)) if has_tags else np.empty((0, 1), np.int64)
+    tkeys = (
+        _sorted_keys(np.asarray(chunk.boundary_faces))
+        if has_tags
+        else np.empty((0, 1), np.int64)
+    )
     tdest = hash_rank(tkeys, P) if has_tags else np.empty(0, np.int64)
-    ttags = np.asarray(chunk.boundary_tags, dtype=np.int64) if has_tags else np.empty(0, np.int64)
+    ttags = (
+        np.asarray(chunk.boundary_tags, dtype=np.int64)
+        if has_tags
+        else np.empty(0, np.int64)
+    )
     req = []
     for r in range(P):
         s, t = dest == r, tdest == r
-        req.append(dict(rows=um_rows[s], gid=own_gid[um_cell[s]], uidx=np.nonzero(s)[0], tkeys=tkeys[t], tags=ttags[t]))
+        req.append(
+            {
+                "rows": um_rows[s],
+                "gid": own_gid[um_cell[s]],
+                "uidx": np.nonzero(s)[0],
+                "tkeys": tkeys[t],
+                "tags": ttags[t],
+            }
+        )
     got = comm.alltoall(req)
 
     # rendezvous side: pair the records that reached this rank
     wd = max([g["rows"].shape[1] for g in got if g["rows"].size] + [1])
-    rows_h = np.concatenate([_pad_rows(g["rows"], wd) for g in got]) if any(len(g["gid"]) for g in got) else np.empty((0, wd), np.int64)
+    rows_h = (
+        np.concatenate([_pad_rows(g["rows"], wd) for g in got])
+        if any(len(g["gid"]) for g in got)
+        else np.empty((0, wd), np.int64)
+    )
     gid_h = _cat([g["gid"] for g in got], np.empty(0, np.int64))
-    src_h = np.concatenate([np.full(len(g["gid"]), s, dtype=np.int64) for s, g in enumerate(got)]) if gid_h.size else np.empty(0, np.int64)
+    src_h = (
+        np.concatenate(
+            [np.full(len(g["gid"]), s, dtype=np.int64) for s, g in enumerate(got)]
+        )
+        if gid_h.size
+        else np.empty(0, np.int64)
+    )
     uidx_h = _cat([g["uidx"] for g in got], np.empty(0, np.int64))
-    replies: List[dict] = [None] * P  # type: ignore[list-item]
+    replies: list[dict] = [None] * P  # type: ignore[list-item]
     if gid_h.size:
         ph = pair_records(gid_h, rows_h)
         first, second, tw = ph["first"], ph["second"], ph["two"]
@@ -312,25 +362,34 @@ def distribute_chunks(
         tk = [g["tkeys"] for g in got if g["tkeys"].size]
         if tk:
             w = max(k.shape[1] for k in tk)
-            tkeys_h = np.concatenate([np.pad(k, ((0, 0), (0, w - k.shape[1])), constant_values=_BIG) for k in tk])
-            tag_g = _match_tags(ph["keys"][first], tkeys_h, np.concatenate([g["tags"] for g in got if g["tkeys"].size]))
+            tkeys_h = np.concatenate(
+                [
+                    np.pad(k, ((0, 0), (0, w - k.shape[1])), constant_values=_BIG)
+                    for k in tk
+                ]
+            )
+            tag_g = _match_tags(
+                ph["keys"][first],
+                tkeys_h,
+                np.concatenate([g["tags"] for g in got if g["tkeys"].size]),
+            )
         has_p = partner >= 0
-        rep_all = dict(
-            uidx=uidx_h,
-            kind=has_p.astype(np.int8),
-            other_gid=np.where(has_p, gid_h[np.maximum(partner, 0)], -1),
-            other_rank=np.where(has_p, src_h[np.maximum(partner, 0)], -1),
-            owner_is_me=gid_h == ph["owner"][grp],
-            tag=np.where(has_p, -1, tag_g[grp]),
-            rows=rows_h[ph["rec"][grp]],
-        )  # fmt: skip
+        rep_all = {
+            "uidx": uidx_h,
+            "kind": has_p.astype(np.int8),
+            "other_gid": np.where(has_p, gid_h[np.maximum(partner, 0)], -1),
+            "other_rank": np.where(has_p, src_h[np.maximum(partner, 0)], -1),
+            "owner_is_me": gid_h == ph["owner"][grp],
+            "tag": np.where(has_p, -1, tag_g[grp]),
+            "rows": rows_h[ph["rec"][grp]],
+        }  # fmt: skip
         for r in range(P):
             sel = src_h == r
             replies[r] = {k: v[sel] for k, v in rep_all.items()}
     else:
-        empty = dict(uidx=np.empty(0, np.int64), kind=np.empty(0, np.int8), other_gid=np.empty(0, np.int64),
-                     other_rank=np.empty(0, np.int64), owner_is_me=np.empty(0, bool), tag=np.empty(0, np.int64),
-                     rows=np.empty((0, wd), np.int64))  # fmt: skip
+        empty = {"uidx": np.empty(0, np.int64), "kind": np.empty(0, np.int8), "other_gid": np.empty(0, np.int64),
+                     "other_rank": np.empty(0, np.int64), "owner_is_me": np.empty(0, bool), "tag": np.empty(0, np.int64),
+                     "rows": np.empty((0, wd), np.int64)}  # fmt: skip
         replies = [dict(empty) for _ in range(P)]
     back = comm.alltoall(replies)
 
@@ -339,14 +398,23 @@ def distribute_chunks(
     other_rank = np.full(U, -1, dtype=np.int64)
     i_own = np.ones(U, dtype=bool)
     tag_u = np.full(U, -1, dtype=np.int64)
-    wrow = max([b["rows"].shape[1] for b in back if b["rows"].size] + [um_rows.shape[1] if U else 1])
+    wrow = max(
+        [b["rows"].shape[1] for b in back if b["rows"].size]
+        + [um_rows.shape[1] if U else 1]
+    )
     canon = _pad_rows(um_rows, wrow) if U else np.empty((0, wrow), np.int64)
     for b in back:
         u = b["uidx"]
-        kind[u], other_gid[u], other_rank[u] = b["kind"], b["other_gid"], b["other_rank"]
+        kind[u], other_gid[u], other_rank[u] = (
+            b["kind"],
+            b["other_gid"],
+            b["other_rank"],
+        )
         i_own[u], tag_u[u] = b["owner_is_me"], b["tag"]
         canon[u] = _pad_rows(b["rows"], wrow)
-    if U and not np.all(np.isin(np.arange(U), np.concatenate([b["uidx"] for b in back]))):
+    if U and not np.all(
+        np.isin(np.arange(U), np.concatenate([b["uidx"] for b in back]))
+    ):
         raise RuntimeError("internal error: unmatched face received no reply")
 
     iface = np.nonzero(kind == 1)[0]
@@ -354,26 +422,45 @@ def distribute_chunks(
 
     # ---- D. face + cell geometry of owned cells ---------------------------------------------
     W = max(inn_rows.shape[1] if inn.size else 1, wrow)
-    rows_all = np.concatenate([_pad_rows(inn_rows, W), _pad_rows(canon[iface], W), _pad_rows(um_rows[bnd], W)])
+    rows_all = np.concatenate(
+        [_pad_rows(inn_rows, W), _pad_rows(canon[iface], W), _pad_rows(um_rows[bnd], W)]
+    )
     ref_cell = np.concatenate([inn_o, um_cell[iface], um_cell[bnd]])
-    ref_sign = np.concatenate([np.ones(inn.size), np.where(i_own[iface], 1.0, -1.0), np.ones(bnd.size)])
+    ref_sign = np.concatenate(
+        [np.ones(inn.size), np.where(i_own[iface], 1.0, -1.0), np.ones(bnd.size)]
+    )
     fn_g = Csr.from_counts((rows_all >= 0).sum(1), rows_all[rows_all >= 0])
-    fc, sf = geo.face_geometry(node_xyz, Csr(fn_g.offsets, np.searchsorted(node_gid, fn_g.indices)))
+    fc, sf = geo.face_geometry(
+        node_xyz, Csr(fn_g.offsets, np.searchsorted(node_gid, fn_g.indices))
+    )
     flip = ref_sign * np.einsum("ij,ij->i", sf, fc - cest[ref_cell]) < 0
     fn_g = reverse_rows(fn_g, flip)
     sf[flip] *= -1.0
 
     ni_, nf_, nb_ = inn.size, iface.size, bnd.size
     ent_cell = np.concatenate([inn_o, inn_n, um_cell[iface], um_cell[bnd]])
-    ent_face = np.concatenate([np.arange(ni_), np.arange(ni_), ni_ + np.arange(nf_), ni_ + nf_ + np.arange(nb_)])
-    ent_sign = np.concatenate([np.ones(ni_), -np.ones(ni_), ref_sign[ni_ : ni_ + nf_], np.ones(nb_)])
+    ent_face = np.concatenate(
+        [
+            np.arange(ni_),
+            np.arange(ni_),
+            ni_ + np.arange(nf_),
+            ni_ + nf_ + np.arange(nb_),
+        ]
+    )
+    ent_sign = np.concatenate(
+        [np.ones(ni_), -np.ones(ni_), ref_sign[ni_ : ni_ + nf_], np.ones(nb_)]
+    )
     eo = np.lexsort((ent_face, ent_cell))
     cf_csr = Csr.from_counts(np.bincount(ent_cell, minlength=n_own), ent_face[eo])
     c_xyz, c_vol = geo.cell_geometry(dim, cf_csr, ent_sign[eo], fc, sf)
 
     # boundary tags (tagger wins, like build_mesh)
     if chunk.boundary_tagger is not None:
-        btag = np.asarray(chunk.boundary_tagger(fc[ni_ + nf_ :]), dtype=np.int64) if nb_ else np.empty(0, np.int64)
+        btag = (
+            np.asarray(chunk.boundary_tagger(fc[ni_ + nf_ :]), dtype=np.int64)
+            if nb_
+            else np.empty(0, np.int64)
+        )
     else:
         btag = tag_u[bnd]
 
@@ -382,12 +469,14 @@ def distribute_chunks(
     nb_g = np.concatenate([own_gid[inn_n], own_gid[inn_o], other_gid[iface]])
     nb_r = np.concatenate([np.full(2 * ni_, me, dtype=np.int64), other_rank[iface]])
     no = np.argsort(nb_cell, kind="stable")
-    nb_csr = Csr.from_counts(np.bincount(nb_cell, minlength=n_own), np.arange(nb_cell.size))
+    nb_csr = Csr.from_counts(
+        np.bincount(nb_cell, minlength=n_own), np.arange(nb_cell.size)
+    )
     nb_g, nb_r = nb_g[no], nb_r[no]
 
     # ---- E. fetch halo layers ---------------------------------------------------------------
-    sent_to: List[List[np.ndarray]] = [[] for _ in range(P)]
-    halo_chunks: List[dict] = []
+    sent_to: list[list[np.ndarray]] = [[] for _ in range(P)]
+    halo_chunks: list[dict] = []
     known = own_gid
     fr_g, fr_r = other_gid[iface], other_rank[iface]
     for layer in range(1, n_halo_layers + 1):
@@ -405,16 +494,18 @@ def distribute_chunks(
                 sent_to[s].append(g)
             pos = np.searchsorted(own_gid, g)
             if g.size and (pos.max() >= n_own or np.any(own_gid[pos] != g)):
-                raise RuntimeError(f"rank {me}: asked for cells it does not own (inconsistent neighbour data)")
+                raise RuntimeError(
+                    f"rank {me}: asked for cells it does not own (inconsistent neighbour data)"
+                )
             sub = own_cn.take(pos)
             nd = np.unique(sub.indices)
             nbr = nb_csr.take(pos)
             nbi = nbr.indices
-            outs.append(dict(
-                gid=g, types=own_types[pos], counts=sub.counts, conn=sub.indices, center=c_xyz[pos],
-                vol=c_vol[pos], nb_counts=nbr.counts, nb_gid=nb_g[nbi], nb_rank=nb_r[nbi],
-                ngid=nd, nxyz=node_xyz[np.searchsorted(node_gid, nd)],
-            ))  # fmt: skip
+            outs.append({
+                "gid": g, "types": own_types[pos], "counts": sub.counts, "conn": sub.indices, "center": c_xyz[pos],
+                "vol": c_vol[pos], "nb_counts": nbr.counts, "nb_gid": nb_g[nbi], "nb_rank": nb_r[nbi],
+                "ngid": nd, "nxyz": node_xyz[np.searchsorted(node_gid, nd)],
+            })  # fmt: skip
         replies2 = comm.alltoall(outs)
         new_g, new_r = [], []
         for r, rep in enumerate(replies2):
@@ -426,11 +517,21 @@ def distribute_chunks(
             fr_g, fr_r = np.concatenate(new_g), np.concatenate(new_r)
         else:
             fr_g, fr_r = np.empty(0, np.int64), np.empty(0, np.int64)
-        known = np.sort(np.concatenate([known] + [h["gid"] for h in halo_chunks if h["layer"] == layer]))
+        known = np.sort(
+            np.concatenate(
+                [known] + [h["gid"] for h in halo_chunks if h["layer"] == layer]
+            )
+        )
 
     # ---- F. assemble the local mesh ---------------------------------------------------------
-    sent = [np.unique(np.concatenate(x)) if x else np.empty(0, np.int64) for x in sent_to]
-    sent_all = np.unique(np.concatenate(sent)) if any(s.size for s in sent) else np.empty(0, np.int64)
+    sent = [
+        np.unique(np.concatenate(x)) if x else np.empty(0, np.int64) for x in sent_to
+    ]
+    sent_all = (
+        np.unique(np.concatenate(sent))
+        if any(s.size for s in sent)
+        else np.empty(0, np.int64)
+    )
     is_sent = np.isin(own_gid, sent_all)
     own_order = np.concatenate([np.nonzero(~is_sent)[0], np.nonzero(is_sent)[0]])
     own_loc = np.empty(n_own, dtype=np.int64)
@@ -460,7 +561,9 @@ def distribute_chunks(
     xyz = np.concatenate([node_xyz, h["nxyz"]])
     uid, ui = np.unique(ids, return_index=True)
     lnode_xyz = xyz[ui][np.searchsorted(uid, lnode_gid)]
-    cell_nodes = Csr(cn_all.offsets, as_index(np.searchsorted(lnode_gid, cn_all.indices)))
+    cell_nodes = Csr(
+        cn_all.offsets, as_index(np.searchsorted(lnode_gid, cn_all.indices))
+    )
 
     # faces: [inner | interface | boundary patches]
     lo_, ln_ = own_loc[inn_o], own_loc[inn_n]
@@ -486,7 +589,9 @@ def distribute_chunks(
     prank_of = {t: i for i, t in enumerate(tag_list)}
     unknown = set(np.unique(btag).tolist()) - set(tag_list)
     if unknown:
-        raise ValueError(f"boundary tags {sorted(unknown)} have no entry in patch_names")
+        raise ValueError(
+            f"boundary tags {sorted(unknown)} have no entry in patch_names"
+        )
     b_owner = own_loc[um_cell[bnd]]
     b_prank = np.array([prank_of[t] for t in btag], dtype=np.int64)
     bnd_sort = np.lexsort((b_owner, b_prank))
@@ -498,15 +603,21 @@ def distribute_chunks(
     sf_f = sf.copy()
     sf_f[flip_in] *= -1.0
     face_nodes = fn_f.take(sel_f)
-    face_nodes = Csr(face_nodes.offsets, as_index(np.searchsorted(lnode_gid, face_nodes.indices)))
-    owner = np.concatenate([i_owner[inner_sort], f_owner[iface_sort], b_owner[bnd_sort]])
+    face_nodes = Csr(
+        face_nodes.offsets, as_index(np.searchsorted(lnode_gid, face_nodes.indices))
+    )
+    owner = np.concatenate(
+        [i_owner[inner_sort], f_owner[iface_sort], b_owner[bnd_sort]]
+    )
     neighbour = np.concatenate([i_neigh[inner_sort], f_neigh[iface_sort]])
 
     patches, pos = [], ni_ + nf_
     sizes = np.bincount(b_prank, minlength=len(tag_list))
     for t, size in zip(tag_list, sizes):
         nm = names[t]
-        patches.append(Patch(nm, (chunk.patch_kinds or {}).get(nm, "patch"), pos, int(size), t))
+        patches.append(
+            Patch(nm, (chunk.patch_kinds or {}).get(nm, "patch"), pos, int(size), t)
+        )
         pos += int(size)
 
     pair_gid = np.concatenate([own_gid[inn_o][inner_sort] * N + own_gid[inn_n][inner_sort],
@@ -515,12 +626,16 @@ def distribute_chunks(
 
     # communication plan
     h_rank = h["rank"].astype(np.int64)
-    nbr = np.unique(np.concatenate([h_rank, np.nonzero([s.size for s in sent])[0]])).astype(np.int64)
+    nbr = np.unique(
+        np.concatenate([h_rank, np.nonzero([s.size for s in sent])[0]])
+    ).astype(np.int64)
     send_rows = [as_index(own_loc[np.searchsorted(own_gid, sent[r])]) for r in nbr]
     recv_rows = []
     for r in nbr:
         mine = np.nonzero(h_rank == r)[0]
-        recv_rows.append(as_index(n_own + mine[np.argsort(h["gid"][mine], kind="stable")]))
+        recv_rows.append(
+            as_index(n_own + mine[np.argsort(h["gid"][mine], kind="stable")])
+        )
     ranks_u, first = np.unique(f_orank[iface_sort], return_index=True)
     iface_off = np.append(first, nf_) + ni_
 

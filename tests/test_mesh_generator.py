@@ -193,7 +193,9 @@ class TestMesh2D(unittest.TestCase):
         phys_groups_1d = gmsh.model.getPhysicalGroups(1)
         self.assertEqual(len(phys_groups_1d), 2, "Should be two 1D physical groups.")
 
-        group_names = [gmsh.model.getPhysicalName(1, tag) for dim, tag in phys_groups_1d]
+        group_names = [
+            gmsh.model.getPhysicalName(1, tag) for dim, tag in phys_groups_1d
+        ]
         self.assertIn("inlet", group_names)
         self.assertIn("unnamed", group_names)
 
@@ -203,10 +205,10 @@ class TestMesh2D(unittest.TestCase):
             if gmsh.model.getPhysicalName(dim, tag) == "unnamed":
                 unnamed_tag = tag
                 break
-        
+
         unnamed_entities = gmsh.model.getEntitiesForPhysicalGroup(1, unnamed_tag)
         self.assertEqual(len(unnamed_entities), 3)
-        
+
         # Check that the unassigned curves are in the "unnamed" group
         unassigned_curves = set(boundary_curves[1:])
         self.assertEqual(set(unnamed_entities), unassigned_curves)

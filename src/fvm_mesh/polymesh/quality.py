@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 Computes and stores mesh quality metrics for a PolyMesh object.
 
@@ -14,9 +13,12 @@ Key Features:
 Classes:
     MeshQuality: A class for computing and storing mesh quality metrics.
 """
+
 from __future__ import annotations
-from typing import Dict, List, Tuple, TYPE_CHECKING
+
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
 import numpy as np
 
 if TYPE_CHECKING:
@@ -50,10 +52,10 @@ class MeshQuality:
     cell_skewness_values: np.ndarray
     cell_non_orthogonality_values: np.ndarray
     cell_aspect_ratio_values: np.ndarray
-    connectivity_issues: List[str]
+    connectivity_issues: list[str]
 
     @classmethod
-    def from_mesh(cls, mesh: "PolyMesh") -> "MeshQuality":
+    def from_mesh(cls, mesh: PolyMesh) -> MeshQuality:
         """
         Computes all mesh quality metrics from a PolyMesh object and returns a new instance.
         """
@@ -83,14 +85,14 @@ class MeshQuality:
         )
 
     @staticmethod
-    def _compute_volume_ratio(mesh: "PolyMesh") -> float:
+    def _compute_volume_ratio(mesh: PolyMesh) -> float:
         """Calculates the ratio of the smallest to the largest cell volume."""
         min_vol = np.min(mesh.cell_volumes)
         max_vol = np.max(mesh.cell_volumes)
         return min_vol / max_vol if max_vol > GEOMETRY_TOLERANCE else 0.0
 
     @staticmethod
-    def _compute_geometric_metrics(mesh: "PolyMesh") -> Tuple[np.ndarray, np.ndarray]:
+    def _compute_geometric_metrics(mesh: PolyMesh) -> tuple[np.ndarray, np.ndarray]:
         """
         Computes cell-based geometric metrics like skewness and aspect ratio.
         """
@@ -115,7 +117,7 @@ class MeshQuality:
         return skewness, aspect_ratio
 
     @staticmethod
-    def _compute_triangle_metrics(nodes: np.ndarray) -> Tuple[float, float]:
+    def _compute_triangle_metrics(nodes: np.ndarray) -> tuple[float, float]:
         """Computes skewness and aspect ratio for a single triangular cell."""
         lengths = np.linalg.norm(np.roll(nodes, -1, axis=0) - nodes, axis=1)
         if np.min(lengths) < GEOMETRY_TOLERANCE:
@@ -145,7 +147,7 @@ class MeshQuality:
         return skewness, aspect_ratio
 
     @staticmethod
-    def _compute_quad_metrics(nodes: np.ndarray) -> Tuple[float, float]:
+    def _compute_quad_metrics(nodes: np.ndarray) -> tuple[float, float]:
         """Computes skewness and aspect ratio for a single quadrilateral cell."""
         edge_lengths = np.linalg.norm(np.roll(nodes, -1, axis=0) - nodes, axis=1)
         if np.min(edge_lengths) < GEOMETRY_TOLERANCE:
@@ -178,7 +180,7 @@ class MeshQuality:
         return skewness, aspect_ratio
 
     @staticmethod
-    def _compute_non_orthogonality(mesh: "PolyMesh") -> np.ndarray:
+    def _compute_non_orthogonality(mesh: PolyMesh) -> np.ndarray:
         """
         Computes the maximum non-orthogonality for each cell.
         """
@@ -201,12 +203,12 @@ class MeshQuality:
         return non_orthogonality
 
     @staticmethod
-    def _check_connectivity(mesh: "PolyMesh") -> List[str]:
+    def _check_connectivity(mesh: PolyMesh) -> list[str]:
         """Checks for topological issues like unreferenced nodes."""
         issues = []
-        referenced_nodes = set(
+        referenced_nodes = {
             node for conn in mesh.cell_node_connectivity for node in conn
-        )
+        }
         if len(referenced_nodes) < mesh.n_nodes:
             unreferenced = set(range(mesh.n_nodes)) - referenced_nodes
             issues.append(f"Found {len(unreferenced)} unreferenced nodes.")
@@ -216,7 +218,7 @@ class MeshQuality:
         if len(unique_cells) < mesh.n_cells:
             issues.append("Found duplicate cells.")
 
-        face_map: Dict[Tuple[int, ...], List[int]] = {}
+        face_map: dict[tuple[int, ...], list[int]] = {}
         for ci, faces in enumerate(mesh.cell_face_nodes):
             for face in faces:
                 key = tuple(sorted(face))

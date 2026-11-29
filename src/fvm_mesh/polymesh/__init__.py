@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 .. deprecated:: 4.0
    The cell-based ``PolyMesh``/``LocalMesh`` API is kept for compatibility.
@@ -20,17 +19,17 @@ Key modules:
 - quality:    Functions to compute mesh quality metrics.
 """
 
-from .poly_mesh import PolyMesh
 from .local_mesh import LocalMesh
 from .mesh_partition_manager import MeshPartitionManager
-from .reorder import renumber_nodes, renumber_cells
 from .partition import partition_mesh
+from .poly_mesh import PolyMesh
+from .reorder import renumber_cells, renumber_nodes
 
 __all__ = [
-    "PolyMesh",
     "LocalMesh",
     "MeshPartitionManager",
+    "PolyMesh",
     "partition_mesh",
-    "renumber_nodes",
     "renumber_cells",
+    "renumber_nodes",
 ]

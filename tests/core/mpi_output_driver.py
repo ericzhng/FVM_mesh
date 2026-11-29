@@ -2,6 +2,7 @@
 
 Usage: mpiexec -n 4 python mpi_output_driver.py <output_dir>   (prints OUTPUT_RANK_OK per rank)
 """
+
 import sys
 from pathlib import Path
 
@@ -9,7 +10,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
 import numpy as np
 
-from fvm_mesh.core import ParallelVtkWriter, list_steps, read_fields, structured_box, write_fields
+from fvm_mesh.core import (
+    ParallelVtkWriter,
+    list_steps,
+    read_fields,
+    structured_box,
+    write_fields,
+)
 from fvm_mesh.core.comm import MpiComm, distribute_mesh
 
 out = Path(sys.argv[1])
@@ -30,7 +37,9 @@ h5 = out / "ck.h5"
 write_fields(h5, m, comm, {"p": phi(m.cell_centers) + 7}, step=3, time=0.3)
 comm.barrier()
 fields, t = read_fields(h5, m)
-assert t == 0.3 and np.allclose(fields["p"], phi(m.cell_centers) + 7), "restart values wrong"
+assert t == 0.3 and np.allclose(fields["p"], phi(m.cell_centers) + 7), (
+    "restart values wrong"
+)
 assert list_steps(h5) == [(3, 0.3)]
 comm.barrier()
 print("OUTPUT_RANK_OK", comm.rank, flush=True)

@@ -10,7 +10,6 @@ from __future__ import annotations
 from .device import DeviceMesh
 
 
-
 def face_to_cell_sum(dm: DeviceMesh, face_values):
     """Signed sum of per-face values (``(nf, ...)``) over each cell's faces."""
     trail = face_values.shape[1:]

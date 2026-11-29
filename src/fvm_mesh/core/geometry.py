@@ -43,9 +43,10 @@ def face_geometry(nodes: np.ndarray, face_nodes: Csr) -> tuple[np.ndarray, np.nd
     hat = sf / np.maximum(mag, _TINY)[:, None]
     w = np.einsum("ij,ij->i", a, hat[fid])
     wsum = face_nodes.reduce_sum(w)
-    centers = face_nodes.reduce_sum(w[:, None] * c) / np.where(
-        np.abs(wsum) > _TINY, wsum, 1.0
-    )[:, None]
+    centers = (
+        face_nodes.reduce_sum(w[:, None] * c)
+        / np.where(np.abs(wsum) > _TINY, wsum, 1.0)[:, None]
+    )
     centers = np.where(np.abs(wsum)[:, None] > _TINY, centers, pc)
 
     two = counts == 2
@@ -74,9 +75,10 @@ def cell_geometry(
     vol_i = np.einsum("ij,ij->i", sf, cf - est[rid]) / dim
     pc = (dim * cf + est[rid]) / (dim + 1.0)
     vol = cell_faces.reduce_sum(vol_i)
-    centers = cell_faces.reduce_sum(vol_i[:, None] * pc) / np.where(
-        np.abs(vol) > _TINY, vol, 1.0
-    )[:, None]
+    centers = (
+        cell_faces.reduce_sum(vol_i[:, None] * pc)
+        / np.where(np.abs(vol) > _TINY, vol, 1.0)[:, None]
+    )
     centers = np.where(np.abs(vol)[:, None] > _TINY, centers, est)
     return centers, vol
 

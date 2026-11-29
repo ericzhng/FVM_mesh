@@ -7,7 +7,6 @@ templates is irrelevant: the mesh builder orients every face geometrically.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Dict, Tuple
 
 
 @dataclass(frozen=True)
@@ -16,25 +15,47 @@ class ElementType:
     name: str
     dim: int
     n_nodes: int
-    faces: Tuple[Tuple[int, ...], ...]
+    faces: tuple[tuple[int, ...], ...]
 
 
 def _e(gid, name, dim, n, faces) -> ElementType:
     return ElementType(gid, name, dim, n, tuple(tuple(f) for f in faces))
 
 
-ELEMENT_TYPES: Dict[int, ElementType] = {
+ELEMENT_TYPES: dict[int, ElementType] = {
     e.gmsh_id: e
     for e in (
         _e(2, "triangle", 2, 3, [[0, 1], [1, 2], [2, 0]]),
         _e(3, "quadrangle", 2, 4, [[0, 1], [1, 2], [2, 3], [3, 0]]),
         _e(4, "tetrahedron", 3, 4, [[0, 2, 1], [0, 1, 3], [1, 2, 3], [2, 0, 3]]),
         _e(
-            5, "hexahedron", 3, 8,
-            [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]],
+            5,
+            "hexahedron",
+            3,
+            8,
+            [
+                [0, 3, 2, 1],
+                [4, 5, 6, 7],
+                [0, 1, 5, 4],
+                [1, 2, 6, 5],
+                [2, 3, 7, 6],
+                [3, 0, 4, 7],
+            ],
         ),
-        _e(6, "prism", 3, 6, [[0, 2, 1], [3, 4, 5], [0, 1, 4, 3], [1, 2, 5, 4], [2, 0, 3, 5]]),
-        _e(7, "pyramid", 3, 5, [[0, 3, 2, 1], [0, 1, 4], [1, 2, 4], [2, 3, 4], [3, 0, 4]]),
+        _e(
+            6,
+            "prism",
+            3,
+            6,
+            [[0, 2, 1], [3, 4, 5], [0, 1, 4, 3], [1, 2, 5, 4], [2, 0, 3, 5]],
+        ),
+        _e(
+            7,
+            "pyramid",
+            3,
+            5,
+            [[0, 3, 2, 1], [0, 1, 4], [1, 2, 4], [2, 3, 4], [3, 0, 4]],
+        ),
     )
 }
 

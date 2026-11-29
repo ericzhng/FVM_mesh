@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Callable, Dict, Optional
+from collections.abc import Callable
 
 import numpy as np
 
@@ -29,7 +29,9 @@ def _match_tags(face_keys, tag_keys, tags) -> np.ndarray:
         return np.pad(k, ((0, 0), (0, w - k.shape[1])), constant_values=_BIG)
 
     nb = face_keys.shape[0]
-    _, inv = np.unique(np.vstack([pad(face_keys), pad(tag_keys)]), axis=0, return_inverse=True)
+    _, inv = np.unique(
+        np.vstack([pad(face_keys), pad(tag_keys)]), axis=0, return_inverse=True
+    )
     inv = inv.ravel()
     lut = np.zeros(inv.max() + 1, dtype=np.int64)
     has = np.zeros(inv.max() + 1, dtype=bool)
@@ -54,14 +56,19 @@ def face_records(cell_nodes: Csr, cell_types: np.ndarray):
         cells = np.nonzero(types == t)[0]
         if np.any(cell_nodes.counts[cells] != et.n_nodes):
             raise ValueError(f"cells of type {et.name} must have {et.n_nodes} nodes")
-        conn = cell_nodes.indices[cell_nodes.offsets[cells][:, None] + np.arange(et.n_nodes)]
+        conn = cell_nodes.indices[
+            cell_nodes.offsets[cells][:, None] + np.arange(et.n_nodes)
+        ]
         for tmpl in et.faces:
             rc_parts.append(cells)
             rn_parts.append(conn[:, list(tmpl)])
     width = max(p.shape[1] for p in rn_parts)
     rc = np.concatenate(rc_parts).astype(np.int64)
     rn = np.concatenate(
-        [np.pad(p, ((0, 0), (0, width - p.shape[1])), constant_values=-1) for p in rn_parts]
+        [
+            np.pad(p, ((0, 0), (0, width - p.shape[1])), constant_values=-1)
+            for p in rn_parts
+        ]
     ).astype(np.int64)
     return rc, rn
 
@@ -110,12 +117,12 @@ def build_mesh(
     cell_nodes: Csr,
     cell_types: np.ndarray,
     *,
-    boundary_faces: Optional[np.ndarray] = None,
-    boundary_tags: Optional[np.ndarray] = None,
-    boundary_tagger: Optional[Callable[[np.ndarray], np.ndarray]] = None,
-    patch_names: Optional[Dict[int, str]] = None,
-    patch_kinds: Optional[Dict[str, str]] = None,
-    cell_zones: Optional[Dict[str, np.ndarray]] = None,
+    boundary_faces: np.ndarray | None = None,
+    boundary_tags: np.ndarray | None = None,
+    boundary_tagger: Callable[[np.ndarray], np.ndarray] | None = None,
+    patch_names: dict[int, str] | None = None,
+    patch_kinds: dict[str, str] | None = None,
+    cell_zones: dict[str, np.ndarray] | None = None,
 ) -> Mesh:
     """Discover faces, orient them, group boundary faces into patches.
 
@@ -143,7 +150,11 @@ def build_mesh(
     if len(dims) != 1:
         raise ValueError(f"cells of mixed dimension: {sorted(dims)}")
     dim = dims.pop()
-    if dim == 2 and nodes.size and np.ptp(nodes[:, 2]) > 1e-9 * max(np.ptp(nodes[:, :2]), 1e-300):
+    if (
+        dim == 2
+        and nodes.size
+        and np.ptp(nodes[:, 2]) > 1e-9 * max(np.ptp(nodes[:, :2]), 1e-300)
+    ):
         log.warning("2-D mesh is not planar in z; geometry assumes the xy-plane")
 
     rc, rn = face_records(cell_nodes, types)
@@ -190,7 +201,9 @@ def build_mesh(
     sizes = np.bincount(prank, minlength=len(tag_list))
     for t, size in zip(tag_list, sizes):
         nm = names.get(t, f"patch{t}")
-        patches.append(Patch(nm, (patch_kinds or {}).get(nm, "patch"), pos, int(size), t))
+        patches.append(
+            Patch(nm, (patch_kinds or {}).get(nm, "patch"), pos, int(size), t)
+        )
         pos += int(size)
 
     return Mesh(

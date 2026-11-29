@@ -1,7 +1,7 @@
-import numpy as np
 import matplotlib.pyplot as plt
-from matplotlib.patches import Polygon, Rectangle
+import numpy as np
 from matplotlib.collections import PatchCollection
+from matplotlib.patches import Polygon, Rectangle
 
 ELEMENT_COLORS = {
     3: ("#87CEEB", "Triangle"),
@@ -91,12 +91,12 @@ def plot_mesh(
                 va="center",
                 fontsize=cell_fontsize,
                 weight="bold",
-                bbox=dict(
-                    facecolor="white",
-                    alpha=0.6,
-                    edgecolor="none",
-                    boxstyle="round,pad=0.2",
-                ),
+                bbox={
+                    "facecolor": "white",
+                    "alpha": 0.6,
+                    "edgecolor": "none",
+                    "boxstyle": "round,pad=0.2",
+                },
             )
 
     p = PatchCollection(patches, match_original=True)
@@ -139,12 +139,12 @@ def plot_mesh(
                 ha="center",
                 va="center",
                 fontsize=node_fontsize,
-                bbox=dict(
-                    facecolor="yellow",
-                    alpha=0.6,
-                    edgecolor="none",
-                    boxstyle="round,pad=0.1",
-                ),
+                bbox={
+                    "facecolor": "yellow",
+                    "alpha": 0.6,
+                    "edgecolor": "none",
+                    "boxstyle": "round,pad=0.1",
+                },
             )
 
     ax.set_title(title, fontsize=18, pad=20)

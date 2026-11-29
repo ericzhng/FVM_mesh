@@ -59,13 +59,13 @@ class Csr:
         return np.repeat(np.arange(len(self), dtype=INDEX_DTYPE), self.counts)
 
     @classmethod
-    def from_counts(cls, counts: np.ndarray, indices: np.ndarray) -> "Csr":
+    def from_counts(cls, counts: np.ndarray, indices: np.ndarray) -> Csr:
         off = np.zeros(len(counts) + 1, dtype=LARGE_DTYPE)
         np.cumsum(counts, out=off[1:])
         return cls(off, indices)
 
     @classmethod
-    def from_lists(cls, rows: list, dtype=INDEX_DTYPE) -> "Csr":
+    def from_lists(cls, rows: list, dtype=INDEX_DTYPE) -> Csr:
         counts = np.fromiter((len(r) for r in rows), dtype=LARGE_DTYPE, count=len(rows))
         flat = np.concatenate([np.asarray(r) for r in rows]) if rows else np.empty(0)
         return cls.from_counts(counts, flat.astype(dtype, copy=False))
@@ -73,7 +73,7 @@ class Csr:
     def to_lists(self) -> list[list[int]]:
         return [self[i].tolist() for i in range(len(self))]
 
-    def take(self, rows: np.ndarray) -> "Csr":
+    def take(self, rows: np.ndarray) -> Csr:
         """Return a new Csr made of ``rows`` (in that order)."""
         rows = np.asarray(rows, dtype=LARGE_DTYPE)
         counts = self.counts[rows]
@@ -88,7 +88,7 @@ class Csr:
         """Sum ``values`` (one per entry) over each row.  Rows must be non-empty."""
         return np.add.reduceat(values, self.offsets[:-1], axis=0)
 
-    def copy(self) -> "Csr":
+    def copy(self) -> Csr:
         return Csr(self.offsets.copy(), self.indices.copy())
 
 

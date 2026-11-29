@@ -1,8 +1,7 @@
 import os
 import unittest
-import numpy as np
 
-from fvm_mesh.polymesh import PolyMesh, MeshPartitionManager
+from fvm_mesh.polymesh import MeshPartitionManager, PolyMesh
 from fvm_mesh.polymesh.partition import partition_mesh
 
 
