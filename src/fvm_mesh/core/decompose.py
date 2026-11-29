@@ -77,6 +77,10 @@ def decompose(
     parts = np.asarray(parts)
     if parts.shape != (mesh.n_cells,):
         raise ValueError("parts must have one entry per cell")
+    if not np.issubdtype(parts.dtype, np.integer):
+        raise TypeError(f"parts must hold integer part ids, got dtype {parts.dtype}")
+    if parts.size and parts.min() < 0:
+        raise ValueError("parts must not contain negative part ids")
     if mesh.partition is not None:
         raise ValueError("mesh is already partitioned")
     if n_halo_layers < 1:

@@ -12,12 +12,15 @@ from .mesh import Mesh
 
 @dataclass
 class CheckReport:
+    """Result of a validation: ``errors`` make it fail, ``warnings`` do not; ``stats`` holds quality figures."""
+
     errors: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     stats: dict[str, float] = field(default_factory=dict)
 
     @property
     def ok(self) -> bool:
+        """True if no errors were found."""
         return not self.errors
 
     def __str__(self) -> str:
@@ -80,10 +83,12 @@ def check_mesh(
         sf = mesh.face_sf[cf.indices] * mesh.cell_face_signs[:, None]
         rid = cf.row_ids
         sel = rid < n_own
-        net = np.zeros((n_own, 3))
-        mag = np.zeros(n_own)
-        np.add.at(net, rid[sel], sf[sel])
-        np.add.at(mag, rid[sel], np.linalg.norm(sf[sel], axis=1))
+        rs = rid[sel]  # bincount is much faster than np.add.at on large meshes
+        net = np.stack(
+            [np.bincount(rs, weights=sf[sel, d], minlength=n_own) for d in range(3)],
+            axis=1,
+        )
+        mag = np.bincount(rs, weights=np.linalg.norm(sf[sel], axis=1), minlength=n_own)
         rel = np.linalg.norm(net, axis=1) / np.maximum(mag, 1e-300)
         r.stats["max_cell_closure_error"] = float(rel.max())
         if rel.max() > closure_tol:
@@ -124,9 +129,12 @@ def check_decomposition(
 ) -> CheckReport:
     """Cross-rank consistency of a complete set of local meshes."""
     r = CheckReport()
+    if any(m.partition is None for m in locals_):
+        r.errors.append("non-partitioned mesh given: decompose() the mesh first")
+        return r
     by_rank = {m.partition.rank: m for m in locals_}
-    if len(by_rank) != len(locals_) or any(m.partition is None for m in locals_):
-        r.errors.append("duplicate ranks or non-partitioned meshes")
+    if len(by_rank) != len(locals_):
+        r.errors.append("duplicate ranks among the local meshes")
         return r
     n_global = next(iter(by_rank.values())).partition.n_global_cells
     if len(by_rank) == next(iter(by_rank.values())).partition.n_ranks:
