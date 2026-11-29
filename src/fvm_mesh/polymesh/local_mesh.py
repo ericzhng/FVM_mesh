@@ -117,9 +117,9 @@ class LocalMesh(PolyMesh):
         rank (int): The rank of the partition this mesh belongs to.
         num_owned_cells (int): The number of cells owned by this partition.
         num_halo_cells (int): The number of halo cells.
-        l2g_cells (npt.NDArray[np.int_]): Map from local to global cell indices.
+        l2g_cells (``npt.NDArray[np.int_]``): Map from local to global cell indices.
         g2l_cells (Dict[int, int]): Map from global to local cell indices.
-        l2g_nodes (npt.NDArray[np.int_]): Map from local to global node indices.
+        l2g_nodes (``npt.NDArray[np.int_]``): Map from local to global node indices.
         g2l_nodes (Dict[int, int]): Map from global to local node indices.
         send_map (Dict[int, List[int]]): Halo communication map for sending data.
         recv_map (Dict[int, List[int]]): Halo communication map for receiving data.

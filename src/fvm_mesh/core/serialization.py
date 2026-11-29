@@ -34,6 +34,7 @@ FORMAT_VERSION = 1
 
 
 def save_mesh(mesh: Mesh, path: str | Path, compress: bool = True) -> None:
+    """Write ``mesh`` (global or rank-local) to a ``.npz`` file; see the module docstring for the schema."""
     d = {
         "format_version": np.int64(FORMAT_VERSION),
         "dim": np.int64(mesh.dim),
@@ -96,6 +97,7 @@ def save_mesh(mesh: Mesh, path: str | Path, compress: bool = True) -> None:
 
 
 def load_mesh(path: str | Path) -> Mesh:
+    """Read a mesh written by :func:`save_mesh`; derived data is recomputed or taken from the file."""
     with np.load(path, allow_pickle=False) as z:
         v = int(z["format_version"])
         if v != FORMAT_VERSION:

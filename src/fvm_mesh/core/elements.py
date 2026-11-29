@@ -11,6 +11,8 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class ElementType:
+    """A supported linear cell type with its Gmsh id, node count and face templates."""
+
     gmsh_id: int
     name: str
     dim: int
@@ -64,6 +66,7 @@ FACE_TYPE_IDS = {1: 2, 2: 3, 3: 4}  # gmsh id -> number of nodes
 
 
 def get_element_type(gmsh_id: int) -> ElementType:
+    """Return the :class:`ElementType` for a Gmsh element id; raise ``NotImplementedError`` if unsupported."""
     try:
         return ELEMENT_TYPES[int(gmsh_id)]
     except KeyError:

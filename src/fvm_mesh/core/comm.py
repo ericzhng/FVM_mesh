@@ -34,23 +34,47 @@ _OPS = {
 
 
 class Request(Protocol):
-    def wait(self) -> None: ...
+    """Handle of a non-blocking send or receive."""
+
+    def wait(self) -> None:
+        """Block until the operation has completed."""
 
 
 class Communicator(Protocol):
+    """Interface shared by :class:`SerialComm`, :class:`MpiComm` and :class:`ThreadComm`."""
+
     rank: int
     size: int
 
-    def isend(self, buf: np.ndarray, dest: int, tag: int = 0) -> Request: ...
-    def irecv(self, buf: np.ndarray, source: int, tag: int = 0) -> Request: ...
-    def allreduce(self, value: Any, op: str = "sum") -> Any: ...
-    def barrier(self) -> None: ...
-    def node_rank(self) -> int: ...
-    def bcast(self, obj: Any, root: int = 0) -> Any: ...
-    def scatter(self, objs: Sequence[Any] | None, root: int = 0) -> Any: ...
-    def gather(self, obj: Any, root: int = 0) -> list[Any] | None: ...
-    def allgather(self, obj: Any) -> list[Any]: ...
-    def alltoall(self, objs: Sequence[Any]) -> list[Any]: ...
+    def isend(self, buf: np.ndarray, dest: int, tag: int = 0) -> Request:
+        """Start sending the contiguous NumPy array ``buf`` to rank ``dest``."""
+
+    def irecv(self, buf: np.ndarray, source: int, tag: int = 0) -> Request:
+        """Start receiving into the contiguous array ``buf`` from rank ``source``."""
+
+    def allreduce(self, value: Any, op: str = "sum") -> Any:
+        """Reduce ``value`` (scalar or NumPy array) over all ranks; ``op`` is ``'sum'``, ``'max'`` or ``'min'``."""
+
+    def barrier(self) -> None:
+        """Wait until every rank has arrived."""
+
+    def node_rank(self) -> int:
+        """Rank among the ranks sharing this node (used to choose a GPU)."""
+
+    def bcast(self, obj: Any, root: int = 0) -> Any:
+        """Return ``obj`` of rank ``root`` on every rank."""
+
+    def scatter(self, objs: Sequence[Any] | None, root: int = 0) -> Any:
+        """Give rank ``i`` the entry ``objs[i]`` held by ``root``."""
+
+    def gather(self, obj: Any, root: int = 0) -> list[Any] | None:
+        """Collect one object per rank on ``root`` (``None`` elsewhere)."""
+
+    def allgather(self, obj: Any) -> list[Any]:
+        """Collect one object per rank on every rank."""
+
+    def alltoall(self, objs: Sequence[Any]) -> list[Any]:
+        """Send ``objs[j]`` to rank ``j``; return the objects received from every rank."""
 
 
 class _Done:
@@ -348,6 +372,7 @@ class HaloExchanger:
         return self._bufs[key]
 
     def begin(self, field) -> None:
+        """Pack the owned cells that neighbours need and post the non-blocking messages."""
         if self._pending:
             raise RuntimeError("begin() called twice without end()")
         e = self._buffers(field)
@@ -376,6 +401,7 @@ class HaloExchanger:
         self._pending = reqs
 
     def end(self, field) -> None:
+        """Wait for the messages and write the received values into the halo rows of ``field``."""
         for r in self._pending:
             r.wait()
         self._pending = []
@@ -391,6 +417,7 @@ class HaloExchanger:
             field[self._plan.recv.indices] = e["host"][1]
 
     def exchange(self, field) -> None:
+        """Update the halo rows of ``field`` (``begin`` followed by ``end``)."""
         self.begin(field)
         self.end(field)
 

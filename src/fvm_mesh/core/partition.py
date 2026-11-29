@@ -141,6 +141,7 @@ def morton_codes(centers: np.ndarray, lo: np.ndarray, hi: np.ndarray) -> np.ndar
 
 
 def morton(centers: np.ndarray, n_parts: int, w: np.ndarray | None) -> np.ndarray:
+    """Weighted Morton-curve partition of ``centers`` into ``n_parts``."""
     n = centers.shape[0]
     code = morton_codes(centers, centers.min(axis=0), centers.max(axis=0))
     order = np.argsort(code, kind="stable")

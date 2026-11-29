@@ -41,6 +41,7 @@ class Patch:
 
     @property
     def faces(self) -> slice:
+        """Slice of the face arrays covered by this patch."""
         return slice(self.start, self.start + self.size)
 
 
@@ -63,9 +64,11 @@ class CommPlan:
         return int(hit[0])
 
     def send_to(self, rank: int) -> np.ndarray:
+        """Local owned-cell indices sent to ``rank`` (sorted by global id)."""
         return self.send[self._k(rank)]
 
     def recv_from(self, rank: int) -> np.ndarray:
+        """Local halo-cell indices received from ``rank`` (sorted by global id)."""
         return self.recv[self._k(rank)]
 
 
@@ -205,14 +208,17 @@ class Mesh:
 
     @property
     def n_owned_cells(self) -> int:
+        """Cells owned by this rank (all cells for a mesh that is not partitioned)."""
         return self.partition.n_owned_cells if self.partition else self.n_cells
 
     @property
     def n_halo_cells(self) -> int:
+        """Halo cells copied from other ranks (0 for a mesh that is not partitioned)."""
         return self.n_cells - self.n_owned_cells
 
     @property
     def n_boundary_faces(self) -> int:
+        """Number of faces on patches (all faces after the internal ones)."""
         return self.n_faces - self.n_internal_faces
 
     @property
@@ -238,6 +244,7 @@ class Mesh:
         return DeviceMesh(self, backend)
 
     def patch(self, name: str) -> Patch:
+        """Return the patch called ``name``; raise ``KeyError`` listing the available names."""
         for p in self.patches:
             if p.name == name:
                 return p
@@ -247,6 +254,7 @@ class Mesh:
 
     # ------------------------------------------------------------------- misc
     def summary(self) -> str:
+        """Multi-line human-readable description (sizes, volumes, patches, partition)."""
         n = self.n_owned_cells
         lines = [
             (

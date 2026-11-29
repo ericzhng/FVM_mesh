@@ -48,13 +48,16 @@ class Backend:
             self.xp.cuda.Device(self.device_id).use()
 
     def asarray(self, host: np.ndarray):
+        """Copy a host array to this backend's device (no-op for NumPy)."""
         self.use()
         return self.xp.asarray(host) if self.is_gpu else host
 
     def to_host(self, a) -> np.ndarray:
+        """Return a NumPy copy of a backend array."""
         return self.xp.asnumpy(a) if self.is_gpu else np.asarray(a)
 
     def synchronize(self) -> None:
+        """Wait for all queued device work to finish (no-op for NumPy)."""
         if self.is_gpu:
             self.use()
             self.xp.cuda.Device().synchronize()
@@ -141,10 +144,12 @@ class DeviceMesh:
 
     @property
     def face_nodes(self):
+        """``(offsets, indices)`` of the nodes of every face (int32 on device)."""
         return self._csr("face_nodes", self.host.face_nodes)
 
     @property
     def cell_nodes(self):
+        """``(offsets, indices)`` of the nodes of every cell (int32 on device)."""
         return self._csr("cell_nodes", self.host.cell_nodes)
 
     @property

@@ -1,17 +1,14 @@
 fvm_mesh Package
 ================
 
-.. automodule:: fvm_mesh
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
-Subpackages
------------
+The supported API is :doc:`fvm_mesh.core`, re-exported at the top level (``from fvm_mesh import
+structured_box, decompose, ...``). ``meshgen`` and the cell-based ``polymesh`` modules are kept for
+compatibility.
 
 .. toctree::
-   :maxdepth: 4
+   :maxdepth: 2
 
-   fvm_mesh.common
+   fvm_mesh.core
    fvm_mesh.meshgen
    fvm_mesh.polymesh
+   fvm_mesh.common

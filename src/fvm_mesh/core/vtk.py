@@ -173,6 +173,7 @@ class PvdWriter:
         self.entries: list[tuple] = []
 
     def add(self, time: float, file: str) -> None:
+        """Append ``file`` at ``time`` and rewrite the ``.pvd`` file."""
         self.entries.append((float(time), file))
         body = "".join(
             f'    <DataSet timestep="{t!r}" group="" part="0" file={quoteattr(f)}/>\n'

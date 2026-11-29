@@ -60,17 +60,20 @@ class Csr:
 
     @classmethod
     def from_counts(cls, counts: np.ndarray, indices: np.ndarray) -> Csr:
+        """Build from the length of every row and the concatenated entries."""
         off = np.zeros(len(counts) + 1, dtype=LARGE_DTYPE)
         np.cumsum(counts, out=off[1:])
         return cls(off, indices)
 
     @classmethod
     def from_lists(cls, rows: list, dtype=INDEX_DTYPE) -> Csr:
+        """Build from a list of integer sequences."""
         counts = np.fromiter((len(r) for r in rows), dtype=LARGE_DTYPE, count=len(rows))
         flat = np.concatenate([np.asarray(r) for r in rows]) if rows else np.empty(0)
         return cls.from_counts(counts, flat.astype(dtype, copy=False))
 
     def to_lists(self) -> list[list[int]]:
+        """Return the rows as Python lists."""
         return [self[i].tolist() for i in range(len(self))]
 
     def take(self, rows: np.ndarray) -> Csr:
@@ -89,6 +92,7 @@ class Csr:
         return np.add.reduceat(values, self.offsets[:-1], axis=0)
 
     def copy(self) -> Csr:
+        """Return an independent copy."""
         return Csr(self.offsets.copy(), self.indices.copy())
 
 

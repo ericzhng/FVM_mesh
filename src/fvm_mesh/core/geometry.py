@@ -95,9 +95,9 @@ def face_interpolation(
     """Per-face FVM interpolation data.
 
     Returns ``d`` (owner->neighbour or owner->boundary-face vector), ``weights``
-    (owner weight; 1 on boundary faces), ``delta_coeffs`` (1/|d|),
-    ``nonorth_delta_coeffs`` (1/max(n.d, 0.05|d|)), ``non_orthogonality``
-    (degrees) and ``skewness`` (|Cf - Ci| / |d|, Ci = line/face intersection).
+    (owner weight; 1 on boundary faces), ``delta_coeffs`` (``1/|d|``),
+    ``nonorth_delta_coeffs`` (``1/max(n.d, 0.05|d|)``), ``non_orthogonality``
+    (degrees) and ``skewness`` (``|Cf - Ci| / |d|``, Ci = line/face intersection).
     ``neighbour_shift`` (``(n_internal, 3)``) is added to neighbour centres (periodic faces).
     """
     nf = face_sf.shape[0]
