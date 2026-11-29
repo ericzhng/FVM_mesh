@@ -1,0 +1,16 @@
+# Text files are LF in the repository and in the working tree on every platform.
+# (Overrides a per-user core.autocrlf, so checkouts on Windows are not CRLF.)
+* text=auto eol=lf
+
+# Windows batch files need CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binary files
+*.dll binary
+*.png binary
+*.whl binary
+*.gz binary
+*.npz binary
+*.h5 binary
+*.pickle binary

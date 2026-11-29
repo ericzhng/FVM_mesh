@@ -43,3 +43,6 @@ markers = [
   "gmsh: requires the gmsh python package",
   "metis: requires pymetis",
 ]
+
+[tool.ruff.format]
+line-ending = "lf"
