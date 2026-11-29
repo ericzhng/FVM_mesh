@@ -17,7 +17,7 @@ class TestMeshPartitionManager(unittest.TestCase):
         nx, ny = 4, 4
         self.n_parts = 4
         self.global_mesh = PolyMesh.create_structured_quad_mesh(nx, ny)
-        cell_partitions = partition_mesh(self.global_mesh, self.n_parts, method="metis")
+        cell_partitions = partition_mesh(self.global_mesh, self.n_parts, method="auto")
         self.global_mesh.plot(f"{self.tmp_path}/global_mesh.png", cell_partitions)
 
         self.local_meshes = MeshPartitionManager.create_local_meshes(
@@ -42,7 +42,7 @@ class TestMeshPartitionManager(unittest.TestCase):
         Tests the creation of local meshes from a GMSH file, including reordering.
         """
         n_parts = 4
-        partition_method = "metis"
+        partition_method = "auto"
 
         test_msh_file = os.path.join(
             os.path.dirname(__file__), "..", "data", "sample_rect_mesh.msh"

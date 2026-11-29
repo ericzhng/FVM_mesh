@@ -371,6 +371,7 @@ class LocalMesh(PolyMesh):
         self.send_map = copy.deepcopy(self._original_send_map)
         self.recv_map = copy.deepcopy(self._original_recv_map)
         self.use_reordered_cells = False
+        self._is_analyzed = False  # derived data must be recomputed
 
     def _restore_original_node_ordering(self) -> None:
         """Restores the mesh to its original node ordering."""
@@ -384,3 +385,4 @@ class LocalMesh(PolyMesh):
             list(conn) for conn in self._original_cell_node_connectivity
         ]
         self.use_reordered_nodes = False
+        self._is_analyzed = False  # derived data must be recomputed

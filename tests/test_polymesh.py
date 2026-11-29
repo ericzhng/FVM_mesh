@@ -112,3 +112,19 @@ class TestPolyMesh(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestLegacyBridge(unittest.TestCase):
+    def test_to_mesh_matches_legacy_geometry(self):
+        import numpy as np
+
+        from fvm_mesh.core import check_mesh
+
+        legacy = PolyMesh.create_structured_quad_mesh(4, 3)
+        mesh = legacy.to_mesh()
+        self.assertTrue(check_mesh(mesh).ok)
+        self.assertAlmostEqual(mesh.cell_volumes.sum(), legacy.cell_volumes.sum())
+        self.assertEqual({p.name for p in mesh.patches}, set(legacy.boundary_patch_map))
+        self.assertEqual(
+            sum(p.size for p in mesh.patches), int((legacy.cell_neighbors == -1).sum())
+        )

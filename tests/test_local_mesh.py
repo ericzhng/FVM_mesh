@@ -19,7 +19,7 @@ class TestLocalMesh(unittest.TestCase):
         nx, ny = 4, 4
         self.n_parts = 4
         self.global_mesh = PolyMesh.create_structured_quad_mesh(nx, ny)
-        cell_partitions = partition_mesh(self.global_mesh, self.n_parts, method="metis")
+        cell_partitions = partition_mesh(self.global_mesh, self.n_parts, method="auto")
         self.global_mesh.plot(f"{self.tmp_path}/global_mesh.png", cell_partitions)
 
         self.local_meshes = MeshPartitionManager.create_local_meshes(

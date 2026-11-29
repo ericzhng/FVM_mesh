@@ -163,7 +163,7 @@ class MeshPartitionManager:
         global_mesh: PolyMesh,
         n_parts: Optional[int] = None,
         cell_partitions: Optional[npt.NDArray[np.int_]] = None,
-        partition_method: str = "metis",
+        partition_method: str = "auto",
         reorder_cells_strategy: Optional[str] = None,
         reorder_nodes_strategy: Optional[str] = None,
         store_order: bool = False,
@@ -188,8 +188,7 @@ class MeshPartitionManager:
         Returns:
             A list of LocalMesh objects, one for each partition.
         """
-        if global_mesh.cell_neighbors.size > 0:
-            global_mesh.analyze_mesh()
+        global_mesh.analyze_mesh()  # no-op if already analyzed
 
         if cell_partitions is None:
             if n_parts is None or n_parts <= 0:

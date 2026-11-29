@@ -258,6 +258,26 @@ class PolyMesh:
 
         return mesh
 
+    def to_mesh(self):
+        """Convert to the face-based :class:`fvm_mesh.core.Mesh` (preferred API)."""
+        from ..core import Csr, build_mesh
+
+        by_shape = {(2, 3): 2, (2, 4): 3, (3, 4): 4, (3, 8): 5, (3, 6): 6, (3, 5): 7}
+        cells = Csr.from_lists(self.cell_node_connectivity)
+        types = np.array([by_shape[(self.dimension, n)] for n in cells.counts])
+        bf = tags = None
+        if len(self.boundary_face_nodes):
+            width = max(len(f) for f in self.boundary_face_nodes)
+            bf = np.array(
+                [list(f) + [-1] * (width - len(f)) for f in self.boundary_face_nodes]
+            )
+            tags = np.asarray(self.boundary_face_tags)
+        names = {tag: name for name, tag in self.boundary_patch_map.items()}
+        return build_mesh(
+            self.node_coords, cells, types,
+            boundary_faces=bf, boundary_tags=tags, patch_names=names,
+        )  # fmt: skip
+
     def analyze_mesh(self) -> None:
         """
         Computes all derived topological and geometric properties for the mesh.
@@ -291,7 +311,7 @@ class PolyMesh:
             return
 
         print("\n" + "=" * 80)
-        print(f"{"Mesh Analysis Report":^80}")
+        print(f"{'Mesh Analysis Report':^80}")
         print("=" * 80)
         self._print_general_info()
         self._print_geometric_properties()
@@ -355,15 +375,18 @@ class PolyMesh:
             msh_file (str): The path to the .msh file.
             gmsh_verbose (int): The verbosity level for the Gmsh API.
         """
-        gmsh.initialize()
-        gmsh.option.setNumber("General.Verbosity", gmsh_verbose)
-        try:
-            gmsh.open(msh_file)
-            self._read_nodes()
-            self._read_elements()
-            self._read_physical_groups()
-        finally:
-            gmsh.finalize()
+        from ..core._winenv import preserve_process_path
+
+        with preserve_process_path():  # gmsh clobbers the Windows PATH
+            gmsh.initialize()
+            gmsh.option.setNumber("General.Verbosity", gmsh_verbose)
+            try:
+                gmsh.open(msh_file)
+                self._read_nodes()
+                self._read_elements()
+                self._read_physical_groups()
+            finally:
+                gmsh.finalize()
 
     def _read_nodes(self) -> None:
         """Reads node coordinates and creates the node tag-to-index map."""

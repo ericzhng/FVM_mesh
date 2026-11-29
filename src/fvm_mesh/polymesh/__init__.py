@@ -1,5 +1,10 @@
 # -*- coding: utf-8 -*-
 """
+.. deprecated:: 4.0
+   The cell-based ``PolyMesh``/``LocalMesh`` API is kept for compatibility.
+   Use :mod:`fvm_mesh.core` (face-based, partition-aware) for new code;
+   ``PolyMesh.to_mesh()`` converts.
+
 This package provides a set of tools for creating, manipulating, and analyzing
 polygonal meshes, primarily for use in Finite Volume Method (FVM) simulations.
 
