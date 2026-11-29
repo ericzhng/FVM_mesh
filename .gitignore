@@ -1,13 +1,14 @@
-
 **/*.pyc
 **/__pycache__
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.venv/
+.claude/settings.local.json
 
 trunk/**
 
 *.png
-
 results/**
-dist/
-docs/
-
-**/*.egg-info
+docs/build/

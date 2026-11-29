@@ -4,25 +4,41 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "fvm_mesh"
-version = "3.0.0"
+version = "4.0.0.dev0"
 authors = [
   { name="Eric Zhang", email="buaa.zhanghui@gmail.com" },
 ]
-description = "A package for mesh generation and analysis based on gmsh for finite volume methods."
+description = "Face-based, partition-aware unstructured mesh data model for finite volume solvers (2D/3D, serial/MPI/GPU-ready)."
 readme = "readme.md"
 requires-python = ">=3.10"
+license = { file = "LICENSE.md" }
+dependencies = [
+  "numpy>=1.24",
+  "scipy>=1.10",
+]
 classifiers = [
     "Programming Language :: Python :: 3",
     "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
 ]
 
-[project.urls]
-"Homepage" = "https://github.com/pypa/sampleproject"
-"Bug Tracker" = "https://github.com/pypa/sampleproject/issues"
-
-[tool.setuptools]
-package-data = { "fvm_mesh" = ["dll/metis.dll"] }
+[project.optional-dependencies]
+gmsh = ["gmsh>=4.11"]
+metis = ["pymetis"]
+viz = ["matplotlib", "pyvista"]
+mpi = ["mpi4py"]
+# GPU: install the CuPy wheel matching your CUDA, e.g. pip install cupy-cuda12x
+legacy = ["gmsh>=4.11", "matplotlib"]
+test = ["pytest", "gmsh>=4.11", "matplotlib"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-ra"
+markers = [
+  "gmsh: requires the gmsh python package",
+  "metis: requires pymetis",
+]
