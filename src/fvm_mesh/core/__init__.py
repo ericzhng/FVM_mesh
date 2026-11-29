@@ -3,7 +3,9 @@
 from .builder import build_mesh
 from .check import CheckReport, check_decomposition, check_mesh
 from .csr import Csr
+from .decompose import decompose
 from .mesh import CommPlan, Mesh, PartitionInfo, Patch
+from .partition import cell_adjacency, partition_mesh, partition_summary
 from .serialization import load_mesh, save_mesh
 from .structured import structured_box
 
@@ -23,9 +25,13 @@ __all__ = [
     "PartitionInfo",
     "Patch",
     "build_mesh",
+    "cell_adjacency",
     "check_decomposition",
     "check_mesh",
+    "decompose",
     "load_mesh",
+    "partition_mesh",
+    "partition_summary",
     "read_gmsh",
     "save_mesh",
     "structured_box",
